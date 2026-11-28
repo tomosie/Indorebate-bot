@@ -50,7 +50,7 @@ async function logBrokerChoice(brokerKey) {
   ]);
 }
 
-// Mapping broker -> nama + halaman panduan pindah IB di indorebate.com
+// Mapping broker -> nama + halaman panduan pindah mitra di indorebate.com
 // Kunci (pindah_<broker>) TETAP sama untuk kedua bahasa: dipakai untuk statistik
 // (logBrokerChoice) dan harus sinkron dengan daftar BROKERS di report-daily/monthly.js
 const BROKER_LINKS = {
@@ -74,23 +74,23 @@ const TEXT = {
   id: {
     welcome:
       '👋 Selamat datang di *IndoRebate*!\n\n' +
-      'Mau pindah IB ke broker apa? Silakan pilih salah satu di bawah ini:',
+      'Mau pindah mitra ke broker apa? Silakan pilih salah satu di bawah ini:',
     unknown: 'Pilihan tidak dikenali, coba lagi ya.',
     back: '↩️ Pilih broker lain',
     preparing: (name) => `Menyiapkan link ${name}...`,
     chosen: (name, url) =>
-      `✅ Kamu memilih pindah IB ke *${name}*.\n\n` +
-      `Silakan lanjutkan proses pindah IB di sini:\n${url}`,
+      `✅ Kamu memilih pindah mitra ke *${name}*.\n\n` +
+      `Silakan lanjutkan proses pindah mitra di sini:\n${url}`,
   },
   en: {
     welcome:
       '👋 Welcome to *IndoRebate*!\n\n' +
-      'Which broker would you like to switch your IB to? Please choose one below:',
+      'Which broker would you like to switch your partner to? Please choose one below:',
     unknown: 'Choice not recognized, please try again.',
     back: '↩️ Choose another broker',
     preparing: (name) => `Preparing your ${name} link...`,
     chosen: (name, url) =>
-      `✅ You chose to switch your IB to *${name}*.\n\n` +
+      `✅ You chose to switch your partner to *${name}*.\n\n` +
       `Continue the switch process here:\n${url}`,
   },
 };
@@ -98,8 +98,8 @@ const TEXT = {
 function brokerUrl(brokerKey, lang) {
   const b = BROKER_LINKS[brokerKey];
   return lang === 'en'
-    ? `https://indorebate.com/en/${b.en}`
-    : `https://indorebate.com/${b.id}`;
+    ? `https://indorebate.com/${b.en}`
+    : `https://indorebate.com/id/${b.id}`;
 }
 
 // callback_data: Indonesia = "pindah_<broker>", English = "pindah_en_<broker>"
