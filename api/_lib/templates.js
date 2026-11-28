@@ -2,29 +2,29 @@
 // Password aktivasi EA TIDAK ditulis di kode: diambil dari env EA_PW_MULT dan EA_PW_ADD.
 
 const IB_LINKS = {
-  Headway: "https://indorebate.com/pindah-ib-headway.html",
-  Exness: "https://indorebate.com/pindah-ib-exness.html",
-  HFM: "https://indorebate.com/pindah-ib-hfm.html",
-  Tickmill: "https://indorebate.com/pindah-ib-tickmill.html",
-  Justmarkets: "https://indorebate.com/pindah-ib-justmarkets.html",
-  Roboforex: "https://indorebate.com/pindah-ib-roboforex.html",
-  XM: "https://indorebate.com/pindah-ib-xm.html",
-  TMGM: "https://indorebate.com/pindah-ib-tmgm.html",
+  Headway: "https://indorebate.com/id/pindah-ib-headway.html",
+  Exness: "https://indorebate.com/id/pindah-ib-exness.html",
+  HFM: "https://indorebate.com/id/pindah-ib-hfm.html",
+  Tickmill: "https://indorebate.com/id/pindah-ib-tickmill.html",
+  Justmarkets: "https://indorebate.com/id/pindah-ib-justmarkets.html",
+  Roboforex: "https://indorebate.com/id/pindah-ib-roboforex.html",
+  XM: "https://indorebate.com/id/pindah-ib-xm.html",
+  TMGM: "https://indorebate.com/id/pindah-ib-tmgm.html",
 };
 
 const IB_LINKS_EN = {
-  Headway: "https://indorebate.com/en/switch-partner-headway.html",
-  Exness: "https://indorebate.com/en/switch-partner-exness.html",
-  HFM: "https://indorebate.com/en/switch-partner-hfm.html",
-  Tickmill: "https://indorebate.com/en/switch-partner-tickmill.html",
-  Justmarkets: "https://indorebate.com/en/switch-partner-justmarkets.html",
-  Roboforex: "https://indorebate.com/en/switch-partner-roboforex.html",
-  XM: "https://indorebate.com/en/switch-partner-xm.html",
-  TMGM: "https://indorebate.com/en/switch-partner-tmgm.html",
+  Headway: "https://indorebate.com/switch-partner-headway.html",
+  Exness: "https://indorebate.com/switch-partner-exness.html",
+  HFM: "https://indorebate.com/switch-partner-hfm.html",
+  Tickmill: "https://indorebate.com/switch-partner-tickmill.html",
+  Justmarkets: "https://indorebate.com/switch-partner-justmarkets.html",
+  Roboforex: "https://indorebate.com/switch-partner-roboforex.html",
+  XM: "https://indorebate.com/switch-partner-xm.html",
+  TMGM: "https://indorebate.com/switch-partner-tmgm.html",
 };
 
 // Catatan penting: arahkan ke Syarat & Ketentuan di halaman rebate masing-masing broker.
-// Anchor: #syarat-ketentuan di rebate-<broker>.html (ID), #terms-conditions di en/rebate-<broker>.html (EN).
+// Anchor: #syarat-ketentuan di id/rebate-<broker>.html (ID), #terms-conditions di rebate-<broker>.html (EN, domain utama).
 const TERMS_PAGE = {
   Headway: "headway", Exness: "exness", HFM: "hfm", Tickmill: "tickmill",
   Justmarkets: "justmarkets", Roboforex: "roboforex", XM: "xm", TMGM: "tmgm",
@@ -36,9 +36,9 @@ function termsNote(brokerName, lang) {
   if (!slug) return "";
   const name = DISPLAY_NAME[brokerName] || brokerName;
   if (lang === "en") {
-    return `📌 Important Note:\nPlease read the ${name} Rebate Terms & Conditions at the following link:\nhttps://indorebate.com/en/rebate-${slug}.html#terms-conditions`;
+    return `📌 Important Note:\nPlease read the ${name} Rebate Terms & Conditions at the following link:\nhttps://indorebate.com/rebate-${slug}.html#terms-conditions`;
   }
-  return `📌 Catatan Penting:\nMohon membaca Syarat & Ketentuan Rebate ${name} melalui tautan berikut:\nhttps://indorebate.com/rebate-${slug}.html#syarat-ketentuan`;
+  return `📌 Catatan Penting:\nMohon membaca Syarat & Ketentuan Rebate ${name} melalui tautan berikut:\nhttps://indorebate.com/id/rebate-${slug}.html#syarat-ketentuan`;
 }
 
 export function canonicalBroker(raw) {
@@ -91,9 +91,9 @@ ${termsNote(brokerName, "en")}
 🎁 Congratulations, you are eligible for Free Tools from Indorebate.
 
 Free EA and Indicator info here:
-https://indorebate.com/en/free-tools.html
+https://indorebate.com/free-tools.html
 
-If you have created an account for trading, please contact Indorebate admin WhatsApp to obtain the free EA & Indicator activation password.`;
+If you have created an account for trading, please contact Indorebate Customer Service (https://t.me/cs_indorebate_bot?start=web_en) to obtain the free EA & Indicator activation password.`;
     }
     const pw = eaPassword(accNum);
     let paymentText = "Rebates are paid automatically on an H+1 basis after order closure directly into your Trading Account Balance.";
@@ -118,7 +118,7 @@ EA Activation Password : ${pw}
 (specifically for registered account ${accNum})
 
 Free EA and Indicator info here:
-https://indorebate.com/en/free-tools.html`;
+https://indorebate.com/free-tools.html`;
   }
 
   if (isTMGM) {
@@ -143,9 +143,9 @@ ${termsNote(brokerName, "id")}
 🎁 Selamat anda berhak mendapatkan Free Tools dari Indorebate.
 
 Info EA dan Indikator gratis disini:
-https://indorebate.com/tools-gratis.html
+https://indorebate.com/id/tools-gratis.html
 
-Jika anda sudah membuat akun untuk trading silakan hubungi wa admin indorebate untuk memperoleh password aktivasi EA & Indikator gratis`;
+Jika anda sudah membuat akun untuk trading silakan hubungi Customer Service Indorebate (https://t.me/cs_indorebate_bot?start=web_id) untuk memperoleh password aktivasi EA & Indikator gratis`;
   }
 
   const pw = eaPassword(accNum);
@@ -171,33 +171,33 @@ Password aktivasi EA : ${pw}
 (dapat digunakan khusus untuk akun terdaftar ${accNum})
 
 Info EA dan Indikator gratis disini:
-https://indorebate.com/tools-gratis.html`;
+https://indorebate.com/id/tools-gratis.html`;
 }
 
 function failText(brokerName, accNum, lang) {
   if (lang === "en") {
-    const link = IB_LINKS_EN[brokerName] || `https://indorebate.com/en/switch-partner-${brokerName.toLowerCase()}.html`;
+    const link = IB_LINKS_EN[brokerName] || `https://indorebate.com/switch-partner-${brokerName.toLowerCase()}.html`;
     const footer = `----------------------------------------
 🎁 Free EA & Indicators exclusively for Indorebate members
-Full info : https://indorebate.com/en/free-tools.html`;
+Full info : https://indorebate.com/free-tools.html`;
     return `Validation Failed
 
 Trading Account No : ${accNum}
 Broker : ${brokerName}
 
-Your account number cannot be activated for rebate because it is not under our partner network (IB).
+Your account number cannot be activated for rebate because it is not under our partner network.
 
-Please proceed with the change of IB / network process.
+Please proceed with the partner switch process.
 
 For broker ${brokerName}, follow the instructions at ${link}
 
 ${footer}`;
   }
 
-  const link = IB_LINKS[brokerName] || `https://indorebate.com/pindah-ib-${brokerName.toLowerCase()}.html`;
+  const link = IB_LINKS[brokerName] || `https://indorebate.com/id/pindah-ib-${brokerName.toLowerCase()}.html`;
   const footer = `----------------------------------------
 🎁 Free EA & Indikator khusus member Indorebate
-Info lengkap : https://indorebate.com/tools-gratis.html`;
+Info lengkap : https://indorebate.com/id/tools-gratis.html`;
   return `Validasi Gagal
 
 No akun trading : ${accNum}
@@ -205,7 +205,7 @@ Broker : ${brokerName}
 
 No akun anda tidak bisa kami aktivasi rebate karena akun anda tidak berada di bawah jaringan kami.
 
-Silakan lakukan proses pindah IB / jaringan.
+Silakan lakukan proses pindah mitra / jaringan.
 
 Untuk broker ${brokerName} ikuti petunjuk di ${link}
 
