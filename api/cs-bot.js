@@ -1,11 +1,13 @@
 // Webhook bot CS Indorebate (bot Telegram terpisah, token CS_BOT_TOKEN).
 // Alur: pesan pengguna -> model AI (basis pengetahuan) -> balasan.
-// Jika model menulis <<ESKALASI|kategori|ringkasan>>, ringkasan dikirim ke admin.
+// Eskalasi berupa TIKET: model menulis <<TIKET|kategori|broker|nomor akun|email|masalah>> hanya jika
+// keempat data lengkap. Bot memvalidasi data itu, memberi nomor tiket, dan mengirimnya ke admin.
+// Admin membalas lewat email pengguna.
 import { kv } from "@vercel/kv";
 import { esc } from "./_lib/telegram.js";
 import { askModel } from "./_lib/cs-ai.js";
 import { SYSTEM_PROMPT } from "./_lib/cs-prompt.js";
-import { extractEscalation, detectImplicitEscalation, sanitizeUser, trimHistory } from "./_lib/cs-core.js";
+import { extractTicket, claimsForwarding, missingMessage, ticketId, sanitizeUser, trimHistory } from "./_lib/cs-core.js";
 
 export const config = { maxDuration: 30 };
 
@@ -24,8 +26,9 @@ const GREETING_EN =
   "Hello! I'm Indorebate's support assistant. Ask me about rebates, account validation, switching partners, or the free tools.\n\n" +
   "Never send your trading password or OTP codes in this chat.";
 const FALLBACK =
-  "Mohon maaf, saya sedang mengalami gangguan. Pertanyaan Anda sudah saya teruskan ke admin dan akan dibalas secepatnya. " +
-  "Anda juga bisa menulis ke support@indorebate.com.";
+  "Mohon maaf, saya sedang mengalami gangguan. Silakan coba lagi beberapa saat lagi, atau tulis ke support@indorebate.com " +
+  "(sertakan broker, nomor akun, dan masalah Anda). / Sorry, I'm having trouble right now. Please try again shortly, or email support@indorebate.com " +
+  "(include your broker, account number, and issue).";
 const LIMIT_MSG = "Anda sudah mengirim banyak pesan dalam satu jam terakhir. Silakan coba lagi nanti, atau tulis ke support@indorebate.com.";
 
 async function tgCs(method, body) {
@@ -47,20 +50,25 @@ const adminChatId = () => String(process.env.CS_ADMIN_CHAT_ID || "").trim().repl
 
 const clip = (s, n) => (String(s).length > n ? String(s).slice(0, n) + "…" : String(s));
 
-async function notifyAdmin({ from, category, summary, history, replyTo }) {
+async function notifyAdmin({ from, ticket, id, history, replyTo, system }) {
   const chatId = adminChatId();
   if (!chatId) { console.error("CS_ADMIN_CHAT_ID belum diset, eskalasi tidak terkirim"); return { ok: false, error: "CS_ADMIN_CHAT_ID belum diset" }; }
   const who = [from.first_name, from.last_name].filter(Boolean).join(" ") || "Tanpa nama";
+  const whoLine = `Dari: ${esc(who)}${from.username ? " (@" + esc(from.username) + ")" : ""} <code>${from.id}</code>`;
   const tail = history
     .slice(-4)
     .map((m) => `${m.role === "user" ? "👤" : "🤖"} ${esc(clip(m.content, 300))}`)
     .join("\n");
-  const head = replyTo ? "📎 <b>CS update" : "🆘 <b>CS eskalasi";
-  const text = clip(
-    `${head}: ${esc(category)}</b>\nDari: ${esc(who)}${from.username ? " (@" + esc(from.username) + ")" : ""} <code>${from.id}</code>\n` +
-      `Ringkasan: ${esc(summary || "-")}\n\n<b>Percakapan terakhir</b>\n${tail}`,
-    3900
-  );
+  let text;
+  if (system) {
+    text = `⚠️ <b>CS: ${esc(system)}</b>\n${whoLine}\n\n<b>Percakapan terakhir</b>\n${tail}`;
+  } else {
+    const head = replyTo ? `📎 <b>Update tiket ${esc(id)}</b>` : `🎫 <b>Tiket CS ${esc(id)}</b>`;
+    text = `${head} (${esc(ticket.category)})\n${whoLine}\n` +
+      `Broker: ${esc(ticket.broker)}\nNo. akun: <code>${esc(ticket.account)}</code>\nEmail: <code>${esc(ticket.email)}</code> (balas lewat email)\n` +
+      `Masalah: ${esc(ticket.problem)}\n\n<b>Percakapan terakhir</b>\n${tail}`;
+  }
+  text = clip(text, 3900);
   const body = { chat_id: chatId, text, parse_mode: "HTML", disable_web_page_preview: true };
   if (replyTo) { body.reply_to_message_id = replyTo; body.allow_sending_without_reply = true; }
   if (from.username) body.reply_markup = { inline_keyboard: [[{ text: "Buka chat pengguna", url: `https://t.me/${from.username}` }]] };
@@ -98,7 +106,7 @@ async function handleMessage(msg) {
     const adminId = adminChatId();
     if (!adminId) { await reply("CS_ADMIN_CHAT_ID belum diset di Vercel."); return; }
     if (adminId !== String(chatId) && adminId !== String(uid)) { await reply(`Perintah ini hanya untuk admin. ID chat Anda: ${chatId}, ID pengguna: ${uid}. Angka ini berbeda dengan CS_ADMIN_CHAT_ID di Vercel. Samakan, lalu Redeploy.`); return; }
-    const r = await notifyAdmin({ from: msg.from, category: "lainnya", summary: "Tes notifikasi admin", history: [{ role: "user", content: "tes" }] });
+    const r = await notifyAdmin({ from: msg.from, id: "CS-TEST", ticket: { category: "lainnya", broker: "-", account: "-", email: "-", problem: "Tes notifikasi admin" }, history: [{ role: "user", content: "tes" }] });
     await reply(r.ok ? "Notifikasi uji terkirim ke chat admin." : `Gagal mengirim ke chat admin: ${r.error}`);
     return;
   }
@@ -119,25 +127,43 @@ async function handleMessage(msg) {
 
   let out;
   try {
-    out = extractEscalation(await askModel(SYSTEM_PROMPT, messages));
+    out = extractTicket(await askModel(SYSTEM_PROMPT, messages));
   } catch (e) {
     console.error("CS gagal menjawab:", e.message);
     await reply(FALLBACK);
-    await notifyAdmin({ from: msg.from, category: "teknis", summary: "Semua model gagal menjawab. Pesan pengguna: " + clip(text, 200), history: messages });
+    await notifyAdmin({ from: msg.from, system: "semua model gagal menjawab", history: messages });
     return;
   }
 
-  if (!out.reply) out.reply = FALLBACK;
-  if (!out.esc) out.esc = detectImplicitEscalation(out.reply, text);
-  await reply(out.reply);
-  const newHist = trimHistory([...messages, { role: "assistant", content: out.reply }]);
+  let replyText = out.reply || FALLBACK;
+  let ticketToSend = null;
+  if (out.ticket) {
+    ticketToSend = out.ticket;
+  } else if (out.attempted || claimsForwarding(replyText)) {
+    // Model mencoba membuat tiket (atau mengklaim sudah meneruskan) tanpa data lengkap: tidak ada tiket.
+    replyText = missingMessage(out.attempted ? out.missing : []);
+  }
+
+  // Satu tiket per percakapan: kiriman berikutnya dalam 30 menit menjadi balasan di bawah tiket pertama.
+  let tid = null, prev = null;
+  const escKey = `cs:esc:${chatId}`;
+  if (ticketToSend) {
+    prev = await kv.get(escKey);
+    if (prev?.id) tid = prev.id;
+    else {
+      const day = ticketId(0).slice(3, 9);
+      const seq = await kv.incr(`cs:tseq:${day}`);
+      if (seq === 1) await kv.expire(`cs:tseq:${day}`, 172800);
+      tid = ticketId(seq);
+    }
+    replyText += `\n\nNomor tiket / Ticket no.: ${tid}`;
+  }
+  await reply(replyText);
+  const newHist = trimHistory([...messages, { role: "assistant", content: replyText }]);
   await kv.set(histKey, newHist, { ex: HIST_TTL });
-  if (out.esc) {
-    // Satu tiket per percakapan: eskalasi berikutnya dalam 30 menit dikirim sebagai balasan ke tiket pertama.
-    const escKey = `cs:esc:${chatId}`;
-    const prev = await kv.get(escKey);
-    const r = await notifyAdmin({ from: msg.from, category: out.esc.category, summary: out.esc.summary, history: newHist, replyTo: prev?.mid });
-    if (r.ok) await kv.set(escKey, { mid: prev?.mid ?? r.mid }, { ex: 1800 });
+  if (ticketToSend) {
+    const r = await notifyAdmin({ from: msg.from, ticket: ticketToSend, id: tid, history: newHist, replyTo: prev?.mid });
+    if (r.ok) await kv.set(escKey, { id: tid, mid: prev?.mid ?? r.mid }, { ex: 1800 });
   }
 }
 
