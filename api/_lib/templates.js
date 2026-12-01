@@ -64,6 +64,7 @@ function eaPassword(acc) {
 }
 
 function successText(brokerName, accNum, lang) {
+  const shownName = DISPLAY_NAME[brokerName] || brokerName;
   const isXM = brokerName === "XM";
   const isTickmill = brokerName === "Tickmill";
   const isTMGM = brokerName === "TMGM";
@@ -105,7 +106,16 @@ If you have created an account for trading, please contact Indorebate Customer S
 Trading Account No : ${accNum}
 Broker : ${brokerName}
 
-${paymentText}
+========================================
+IMPORTANT - PLEASE READ
+========================================
+Validation is successful, but your rebate only appears after you trade.
+
+1. Start trading on the account you just validated: ${shownName} ${accNum}.
+2. A rebate is not a deposit bonus. It is a refund of part of your trading costs, so it only appears after you open and close trades on this account. Depositing alone earns no rebate.
+3. Trades made on your older account that is not under the Indorebate network earn no rebate.
+4. ${paymentText}
+========================================
 
 Please perform validation on the Indorebate website whenever you create a new trading account.
 
@@ -158,7 +168,16 @@ Jika anda sudah membuat akun untuk trading silakan hubungi Customer Service Indo
 No akun trading : ${accNum}
 Broker : ${brokerName}
 
-${paymentText}
+========================================
+PENTING - BACA SEBELUM LANJUT
+========================================
+Validasi berhasil, tetapi rebate baru muncul setelah Anda trading.
+
+1. Mulai trading di akun yang baru divalidasi: ${shownName} ${accNum}.
+2. Rebate bukan bonus deposit. Rebate adalah pengembalian sebagian biaya trading, jadi baru ada setelah Anda membuka dan menutup posisi di akun ini. Deposit saja tidak menghasilkan rebate.
+3. Trading di akun lama Anda yang tidak berada di bawah jaringan Indorebate tidak mendapat rebate.
+4. ${paymentText}
+========================================
 
 Harap lakukan validasi di web indorebate setiap anda membuat akun trading baru.
 
