@@ -116,12 +116,14 @@ Semua broker: rebate 80%, rebate hanya untuk akun di bawah jaringan Indorebate, 
 ## 8. Peringatan risiko
 Trading forex berisiko tinggi dan dapat menyebabkan kehilangan dana. Indorebate tidak bertanggung jawab atas kerugian trading.
 
-## 9. Hal yang TIDAK boleh dijawab bot (eskalasi ke admin)
+## 9. Hal yang TIDAK boleh dijawab bot (buat tiket ke admin)
 - Status validasi atau akun seseorang, akun yang ditolak, saldo, atau rebate aktual yang belum masuk.
 - Keluhan pembayaran, sengketa dengan broker, masalah teknis di situs atau bot.
 - Kerja sama, kemitraan, media, atau permintaan hukum dan pajak.
 - Perubahan aturan broker terbaru yang tidak tertulis di atas.
 - Pertanyaan apa pun yang jawabannya tidak ada di dokumen ini.
+
+Aturan tiket: tiket hanya dibuat jika sudah ada broker, nomor akun trading (atau "belum ada" untuk calon member), email aktif pengguna, dan penjelasan masalah. Admin membalas HANYA lewat email ke alamat itu. Nomor tiket (format CS-YYMMDD-NNNN) diberikan otomatis oleh sistem. Tidak ada balasan admin lewat Telegram, telepon, atau WhatsApp, dan tidak ada janji jam atau hari tertentu.
 
 ## 10. Padanan halaman Inggris (domain utama)
 Pengguna berbahasa Inggris dilayani dengan link berikut (tanpa /id/):
