@@ -89,3 +89,19 @@ export function claimsForwarding(reply) {
   if (r.slice(-3).includes("?")) return false; // bot sedang meminta data, bukan mengklaim
   return PROMISE.test(r);
 }
+
+// Angka (5 digit atau lebih) yang disebut pengguna selama percakapan, mis. nomor partner atau nomor akun lain
+// yang perlu dicek admin. Email dibuang dulu agar angka di dalam email tidak ikut. Maksimal 6, tanpa duplikat.
+export function extractNumbers(userTexts, exclude = []) {
+  const skip = new Set((exclude || []).map((x) => String(x).replace(/\D/g, "")).filter(Boolean));
+  const out = [];
+  for (const t of userTexts || []) {
+    const clean = String(t || "").replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, " ");
+    for (const m of clean.match(/(?<![\w.])\d{5,}(?![\w])/g) || []) {
+      if (skip.has(m) || out.includes(m)) continue;
+      out.push(m);
+      if (out.length >= 6) return out;
+    }
+  }
+  return out;
+}
