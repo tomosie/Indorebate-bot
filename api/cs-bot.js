@@ -7,7 +7,7 @@ import { kv } from "@vercel/kv";
 import { esc } from "./_lib/telegram.js";
 import { askModel } from "./_lib/cs-ai.js";
 import { SYSTEM_PROMPT } from "./_lib/cs-prompt.js";
-import { extractTicket, claimsForwarding, missingMessage, ticketId, sanitizeUser, trimHistory } from "./_lib/cs-core.js";
+import { extractTicket, claimsForwarding, missingMessage, ticketId, extractNumbers, sanitizeUser, trimHistory } from "./_lib/cs-core.js";
 
 export const config = { maxDuration: 30 };
 
@@ -50,7 +50,7 @@ const adminChatId = () => String(process.env.CS_ADMIN_CHAT_ID || "").trim().repl
 
 const clip = (s, n) => (String(s).length > n ? String(s).slice(0, n) + "…" : String(s));
 
-async function notifyAdmin({ from, ticket, id, history, replyTo, system }) {
+async function notifyAdmin({ from, ticket, id, history, replyTo, system, numbers = [] }) {
   const chatId = adminChatId();
   if (!chatId) { console.error("CS_ADMIN_CHAT_ID belum diset, eskalasi tidak terkirim"); return { ok: false, error: "CS_ADMIN_CHAT_ID belum diset" }; }
   const who = [from.first_name, from.last_name].filter(Boolean).join(" ") || "Tanpa nama";
@@ -63,9 +63,14 @@ async function notifyAdmin({ from, ticket, id, history, replyTo, system }) {
   if (system) {
     text = `⚠️ <b>CS: ${esc(system)}</b>\n${whoLine}\n\n<b>Percakapan terakhir</b>\n${tail}`;
   } else {
-    const head = replyTo ? `📎 <b>Update tiket ${esc(id)}</b>` : `🎫 <b>Tiket CS ${esc(id)}</b>`;
-    text = `${head} (${esc(ticket.category)})\n${whoLine}\n` +
-      `Broker: ${esc(ticket.broker)}\nNo. akun: <code>${esc(ticket.account)}</code>\nEmail: <code>${esc(ticket.email)}</code> (balas lewat email)\n` +
+    const head = replyTo ? "📎 <b>Update tiket</b>" : "🎫 <b>Tiket CS</b>";
+    // <code> = ketuk untuk menyalin di Telegram. Tidak boleh bersarang di dalam <b>.
+    text = `${head} (${esc(ticket.category)})\n` +
+      `No. tiket: <code>${esc(id)}</code>\n${whoLine}\n` +
+      `Broker: ${esc(ticket.broker)}\n` +
+      `No. akun: <code>${esc(ticket.account)}</code>\n` +
+      `Email: <code>${esc(ticket.email)}</code> (balas lewat email)\n` +
+      (numbers.length ? `Nomor lain yang disebut pengguna (untuk dicek):\n${numbers.map((n) => `<code>${esc(n)}</code>`).join("\n")}\n` : "") +
       `Masalah: ${esc(ticket.problem)}\n\n<b>Percakapan terakhir</b>\n${tail}`;
   }
   text = clip(text, 3900);
@@ -162,7 +167,8 @@ async function handleMessage(msg) {
   const newHist = trimHistory([...messages, { role: "assistant", content: replyText }]);
   await kv.set(histKey, newHist, { ex: HIST_TTL });
   if (ticketToSend) {
-    const r = await notifyAdmin({ from: msg.from, ticket: ticketToSend, id: tid, history: newHist, replyTo: prev?.mid });
+    const numbers = extractNumbers(newHist.filter((m) => m.role === "user").map((m) => m.content), [ticketToSend.account]);
+    const r = await notifyAdmin({ from: msg.from, ticket: ticketToSend, id: tid, history: newHist, replyTo: prev?.mid, numbers });
     if (r.ok) await kv.set(escKey, { id: tid, mid: prev?.mid ?? r.mid }, { ex: 1800 });
   }
 }
