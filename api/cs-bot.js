@@ -16,14 +16,14 @@ const HIST_TTL = 60 * 60 * 24; // riwayat chat hilang otomatis setelah 24 jam
 const HOURLY_LIMIT = 20; // maksimal pesan per pengguna per jam
 
 const GREETING =
-  "Halo! Saya asisten CS Indorebate. Tanyakan seputar rebate, validasi akun, pindah mitra, atau tools gratis. " +
-  "Hello! I'm Indorebate's support assistant, feel free to ask in English too.\n\n" +
+  "Halo! Saya Putri, asisten virtual CS Indorebate. Tanyakan seputar rebate, validasi akun, pindah mitra, atau tools gratis. " +
+  "Hello! I'm Putri, Indorebate's virtual support assistant. Feel free to ask in English too.\n\n" +
   "Jangan pernah mengirim password trading atau kode OTP di chat ini.";
 const GREETING_ID =
-  "Halo! Saya asisten CS Indorebate. Tanyakan seputar rebate, validasi akun, pindah mitra, atau tools gratis.\n\n" +
+  "Halo! Saya Putri, asisten virtual CS Indorebate. Tanyakan seputar rebate, validasi akun, pindah mitra, atau tools gratis.\n\n" +
   "Jangan pernah mengirim password trading atau kode OTP di chat ini.";
 const GREETING_EN =
-  "Hello! I'm Indorebate's support assistant. Ask me about rebates, account validation, switching partners, or the free tools.\n\n" +
+  "Hello! I'm Putri, Indorebate's virtual support assistant. Ask me about rebates, account validation, switching partners, or the free tools.\n\n" +
   "Never send your trading password or OTP codes in this chat.";
 const FALLBACK =
   "Mohon maaf, saya sedang mengalami gangguan. Silakan coba lagi beberapa saat lagi, atau tulis ke support@indorebate.com " +
