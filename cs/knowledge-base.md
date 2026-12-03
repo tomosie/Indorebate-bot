@@ -15,9 +15,40 @@ Versi: 27 November 2026. Sumber: halaman situs indorebate.com. Perbarui file ini
 - Rebate = bagian komisi broker yang dibagikan ke trader lewat mitra seperti Indorebate. Indorebate membagikan 80% komisi mitra kepada trader.
 - Rebate tetap didapat baik trading untung maupun rugi, selama syarat broker terpenuhi.
 - Tidak ada biaya pendaftaran, tidak ada komisi tambahan, tidak ada markup spread. Kondisi trading sama seperti mendaftar langsung ke broker.
-- Pembayaran: otomatis ke akun trading, H+1 (sehari setelah trading), selama memenuhi syarat rebate masing-masing broker. Khusus Tickmill: seminggu sekali setiap hari Senin. HFM membayarkan setelah rebate mencapai $1.
+- Pembayaran: otomatis ke akun trading, H+1 (sehari setelah order ditutup), selama memenuhi syarat rebate masing-masing broker. Khusus Tickmill: seminggu sekali setiap hari Senin. HFM membayarkan setelah rebate mencapai $1. Rincian per broker dan cara menjawab "rebate belum masuk" ada di bagian 2b.
 - Besaran rebate per lot berbeda tiap broker, jenis akun, dan instrumen. Jangan menyebut angka pasti. Arahkan ke kalkulator: https://indorebate.com/id/kalkulator-rebate.html
 - Penjelasan lengkap: https://indorebate.com/id/rebate.html
+
+## 2b. Kapan rebate masuk (untuk menjawab "rebate belum masuk" dan "berapa rebate saya")
+Dasar:
+- Rebate dihitung dari order yang sudah DITUTUP (closing). Order yang masih terbuka belum menghasilkan rebate. Deposit saja tidak menghasilkan rebate.
+- Rebate hanya untuk akun yang sudah divalidasi dan berada di bawah jaringan Indorebate. Trading di akun lama yang tidak di bawah Indorebate tidak mendapat rebate.
+- Umumnya rebate masuk H+1 setelah order ditutup, dan biasanya masuk siang hari di atas jam 14.00 WIB.
+- Bot tidak bisa melihat nominal atau status rebate seseorang. Nominal hanya bisa diperkirakan lewat kalkulator.
+
+Per broker (tujuan dan jadwal pembayaran):
+| Broker | Jadwal dan tujuan | Catatan |
+|---|---|---|
+| Headway | H+1 ke saldo akun trading | Biasanya siang, di atas jam 14.00 WIB |
+| Exness | H+1 ke saldo akun trading | Biasanya siang, di atas jam 14.00 WIB. Lot terlalu kecil di akun cent (di bawah $0.01) tidak dapat rebate |
+| HFM | H+1 ke saldo akun trading, SETELAH jumlah rebate mencapai $1 | Biasanya siang, di atas jam 14.00 WIB. Selama belum mencapai $1, rebate belum ditransfer. Order kurang dari 2 menit tidak dapat rebate |
+| Tickmill | Seminggu sekali setiap hari Senin ke saldo akun trading | Jangan menyebut H+1 atau jam 14.00 untuk Tickmill |
+| JustMarkets | H+1 ke saldo akun trading | Biasanya siang, di atas jam 14.00 WIB. Order di bawah 59 poin tidak dapat rebate |
+| RoboForex | H+1 ke saldo akun trading | Biasanya siang, di atas jam 14.00 WIB |
+| XM Global | Tiap 24 jam setelah order ditutup ke myWallet | Jangan menyebut jam 14.00 untuk XM. Order kurang dari 3 menit tidak dapat rebate di akun Standard dan Micro |
+| TMGM | H+1 ke saldo wallet (nomor akun yang divalidasi menjadi wallet penampung rebate) | Biasanya siang, di atas jam 14.00 WIB. Trading dilakukan di akun trading tambahan, bukan di wallet |
+
+Link syarat rebate per broker (selalu berikan link broker yang bersangkutan, sama seperti di email balasan validasi):
+- Indonesia: https://indorebate.com/id/rebate-<broker>.html#syarat-ketentuan
+- Inggris: https://indorebate.com/rebate-<broker>.html#terms-conditions
+- <broker> = headway, exness, hfm, tickmill, justmarkets, roboforex, xm, tmgm
+Kalkulator rebate: https://indorebate.com/id/kalkulator-rebate.html (Inggris: https://indorebate.com/rebate-calculator.html)
+
+Penyebab umum rebate belum terlihat:
+- Belum ada order yang ditutup, atau pengguna baru deposit.
+- Pengguna trading di akun lama, bukan di akun yang divalidasi.
+- Order tidak memenuhi syarat broker (durasi minimum, margin bonus, lot terlalu kecil di akun cent).
+- Jadwal belum sampai: Tickmill hari Senin, HFM menunggu $1, atau belum lewat H+1 (biasanya siang di atas 14.00 WIB).
 
 ## 3. Akun baru (cara mendapatkan rebate)
 1. Pilih broker di https://indorebate.com/id/#broker
@@ -117,7 +148,7 @@ Semua broker: rebate 80%, rebate hanya untuk akun di bawah jaringan Indorebate, 
 Trading forex berisiko tinggi dan dapat menyebabkan kehilangan dana. Indorebate tidak bertanggung jawab atas kerugian trading.
 
 ## 9. Hal yang TIDAK boleh dijawab bot (buat tiket ke admin)
-- Status validasi atau akun seseorang, akun yang ditolak, saldo, atau rebate aktual yang belum masuk.
+- Status validasi atau akun seseorang, akun yang ditolak, saldo, atau kepastian apakah rebate seseorang sudah masuk. Untuk pertanyaan "rebate belum masuk" atau "berapa rebate saya", JELASKAN DULU aturan di bagian 2b. Tiket hanya jika pengguna tetap bersikeras atau meminta dihubungkan dengan admin.
 - Keluhan pembayaran, sengketa dengan broker, masalah teknis di situs atau bot.
 - Kerja sama, kemitraan, media, atau permintaan hukum dan pajak.
 - Perubahan aturan broker terbaru yang tidak tertulis di atas.
