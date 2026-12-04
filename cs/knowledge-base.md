@@ -111,7 +111,7 @@ Semua broker: rebate 80%, rebate hanya untuk akun di bawah jaringan Indorebate, 
 - Panduan: https://indorebate.com/id/pindah-ib-hfm.html | Syarat: https://indorebate.com/id/rebate-hfm.html#syarat-ketentuan
 
 ### Tickmill
-- Min. deposit $100. Akun: Classic, RAW. Kode: IB64086506.
+- Min. deposit Rp 500.000. Akun: Classic, RAW. Kode: IB64086506.
 - Cara 1 (disarankan): login kabinet, Tambah Akun Trading, pilih Referral Baru, masukkan IB64086506. Cara 2: email ke support@tickmill.com, CC support@indorebate.com, subjek "Please put my account under IB64086506".
 - Pembayaran seminggu sekali, hari Senin.
 - Panduan: https://indorebate.com/id/pindah-ib-tickmill.html | Syarat: https://indorebate.com/id/rebate-tickmill.html#syarat-ketentuan
