@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { kv } from '@vercel/kv';
 import { queueValidasi } from './_lib/validasi-queue.js';
 import { sendReply, sendAdminNotice } from './_lib/mailer.js';
 
@@ -233,6 +235,10 @@ async function saveToGoogleSheet({ full_name, account_number, broker_name, email
   }
 }
 
+// Penghalang duplikat: pengiriman dengan broker + nomor akun + email yang sama dalam 30 menit
+// diperlakukan sebagai pengiriman ulang. Tidak ada kartu Telegram, email, atau baris Sheet baru.
+const DUP_TTL_SECONDS = 30 * 60;
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', ALLOWED_ORIGIN);
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -245,6 +251,8 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ success: false, error: 'Method not allowed' });
   }
+
+  let dupKey = null; // terisi jika request ini yang "memegang" kunci duplikat
 
   try {
     const body = req.body || {};
@@ -299,6 +307,20 @@ export default async function handler(req, res) {
         success: false,
         error: 'Verifikasi keamanan gagal atau kedaluwarsa. Silakan muat ulang halaman dan coba lagi.',
       });
+    }
+
+    // --- Penghalang duplikat (gagal-terbuka: kalau KV bermasalah, tetap diproses) ---
+    try {
+      const key = 'val:dup:' + createHash('sha256')
+        .update([broker_name, account_number, email.toLowerCase()].join('|')).digest('hex').slice(0, 32);
+      const held = await kv.set(key, Date.now(), { nx: true, ex: DUP_TTL_SECONDS });
+      if (held === null) {
+        console.log('Validasi duplikat diabaikan:', broker_name, account_number);
+        return res.status(200).json({ success: true, duplicate: true });
+      }
+      dupKey = key;
+    } catch (err) {
+      console.error('Cek duplikat gagal, lanjut tanpa penghalang:', err.message);
     }
 
     const now = new Date().toLocaleString('id-ID', {
@@ -419,6 +441,8 @@ export default async function handler(req, res) {
     // ini, jadi kegagalan email TIDAK membatalkan submission selama Telegram
     // berhasil. Begitu juga Google Sheet.
     if (telegramResult.status === 'rejected') {
+      // Pengiriman gagal total: lepas kunci supaya pengguna bisa mencoba lagi.
+      if (dupKey) await kv.del(dupKey).catch(() => {});
       return res.status(502).json({
         success: false,
         error: 'Data validasi belum berhasil terkirim. Silakan coba lagi dalam beberapa saat, atau hubungi Customer Service kami (https://t.me/cs_indorebate_bot?start=web_id).',
@@ -428,6 +452,7 @@ export default async function handler(req, res) {
     return res.status(200).json({ success: true });
   } catch (err) {
     console.error('Validasi handler error:', err);
+    if (dupKey) await kv.del(dupKey).catch(() => {});
     return res.status(500).json({
       success: false,
       error: 'Terjadi kesalahan server. Silakan coba lagi.',
