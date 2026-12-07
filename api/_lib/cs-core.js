@@ -47,18 +47,34 @@ export function extractTicket(raw) {
 
 // Pertanyaan per data (satu per satu), dipakai jika model gagal menyertakan data lengkap.
 const ASK = {
-  broker: "Broker apa yang Anda gunakan? / Which broker do you use?",
-  account: 'Berapa nomor akun trading Anda? (tulis "belum ada" jika belum punya) / What is your trading account number? (write "none" if you don\'t have one yet)',
-  email: "Email aktif mana yang bisa dipakai admin untuk membalas? / Which active email should our admin reply to?",
-  problem: "Terakhir, boleh jelaskan masalah atau keperluan Anda dengan sedikit lebih rinci? / Lastly, could you describe your issue or request in a bit more detail?",
+  id: {
+    broker: "Broker apa yang Anda gunakan?",
+    account: 'Berapa nomor akun trading Anda? (tulis "belum ada" jika belum punya)',
+    email: "Email aktif mana yang bisa dipakai admin untuk membalas?",
+    problem: "Terakhir, boleh jelaskan masalah atau keperluan Anda dengan sedikit lebih rinci?",
+  },
+  en: {
+    broker: "Which broker do you use?",
+    account: 'What is your trading account number? (write "none" if you don\'t have one yet)',
+    email: "Which active email should our admin reply to?",
+    problem: "Lastly, could you describe your issue or request in a bit more detail?",
+  },
 };
 const ORDER = ["broker", "account", "email", "problem"];
+const INTRO = {
+  id: "Untuk membuat tiket ke admin, saya perlu beberapa data, satu per satu.",
+  en: "To open a ticket for our admin, I need a few details, one at a time.",
+};
 // Minta SATU data berikutnya yang masih kurang (urutan: broker, akun, email, masalah).
-export function missingMessage(missing) {
+// lang: "id" | "en" | undefined (undefined = dua bahasa, untuk pengguna yang belum memilih bahasa).
+export function missingMessage(missing, lang) {
   const set = new Set(missing && missing.length ? missing : ORDER);
   const next = ORDER.find((k) => set.has(k)) || "broker";
-  return `Untuk membuat tiket ke admin, saya perlu beberapa data, satu per satu. / To open a ticket for our admin, I need a few details, one at a time.\n\n${ASK[next]}`;
+  if (lang === "id" || lang === "en") return `${INTRO[lang]}\n\n${ASK[lang][next]}`;
+  return `${INTRO.id} / ${INTRO.en}\n\n${ASK.id[next]} / ${ASK.en[next]}`;
 }
+
+export const normLang = (l) => (l === "id" || l === "en" ? l : undefined);
 
 // Nomor tiket: CS-YYMMDD-NNNN (tanggal WIB).
 export function ticketId(seq, date = new Date()) {
