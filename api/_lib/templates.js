@@ -99,6 +99,9 @@ const COPY = {
     noTxt: (b) => `Pindahkan akun Anda ke jaringan Indorebate lewat panduan pindah mitra ${b}. Setelah itu, validasi ulang akun Anda.`,
     noBtn: "Buka panduan pindah mitra",
     noTools: "Free EA & Indikator khusus member Indorebate",
+    corrT: "Koreksi hasil validasi",
+    corrOk: "Mohon maaf, email kami sebelumnya keliru. Hasil yang benar: validasi **BERHASIL**. Silakan ikuti petunjuk di bawah ini.",
+    corrNo: "Mohon maaf, email kami sebelumnya keliru. Hasil yang benar: validasi **GAGAL**. Abaikan seluruh isi email sebelumnya, termasuk password aktivasi EA (jika ada).",
   },
   en: {
     okBadge: "Validation successful",
@@ -131,6 +134,9 @@ const COPY = {
     noTxt: (b) => `Move your account to the Indorebate network using the ${b} partner switch guide, then validate again.`,
     noBtn: "Open the partner switch guide",
     noTools: "Free EA & Indicators exclusively for Indorebate members",
+    corrT: "Validation result correction",
+    corrOk: "We apologize, our previous email was incorrect. The correct result: validation is **SUCCESSFUL**. Please follow the instructions below.",
+    corrNo: "We apologize, our previous email was incorrect. The correct result: validation **FAILED**. Please disregard everything in the previous email, including the EA activation password (if any).",
   },
 };
 
@@ -201,7 +207,9 @@ function failModel(brokerName, acc, l) {
 // ---------- Render teks (cadangan untuk klien tanpa HTML) ----------
 function renderText(m) {
   const t = COPY[m.lang];
-  const out = [m.badge, "", m.intro, ""];
+  const out = [];
+  if (m.banner) out.push(`⚠️ ${m.banner.title}`, plain(m.banner.text), "", "----------------------------------------", "");
+  out.push(m.badge, "", m.intro, "");
   if (m.rows.length) { for (const [k, v] of m.rows) out.push(`${k} : ${v}`); out.push(""); }
   out.push(`${m.boxTitle}:`);
   if (m.steps) m.steps.forEach((s, i) => out.push(`${i + 1}. ${plain(s)}`));
@@ -235,7 +243,11 @@ function renderHtml(m) {
   const t = COPY[m.lang];
   const col = m.ok ? "#1a7f4b" : "#b42318";
   const bg = m.ok ? "#e8f6ee" : "#fdecea";
-  let b = `<div style="display:inline-block;background:${bg};color:${col};font-weight:700;font-size:13px;padding:6px 12px;border-radius:999px;margin-bottom:12px">${m.ok ? "✓" : "✕"} ${esc(m.badge)}</div>`;
+  const banner = m.banner
+    ? panel("background:#fff4e5;border:1px solid #f5c26b;border-radius:10px;padding:14px 16px;font-size:14px;line-height:1.55;color:#7a4b00",
+      `<div style="font-weight:700;margin-bottom:4px">⚠️ ${esc(m.banner.title)}</div>${rich(m.banner.text)}`)
+    : "";
+  let b = banner + `<div style="display:inline-block;background:${bg};color:${col};font-weight:700;font-size:13px;padding:6px 12px;border-radius:999px;margin-bottom:12px">${m.ok ? "✓" : "✕"} ${esc(m.badge)}</div>`;
   b += `<p style="margin:0 0 18px;font-size:16px;line-height:1.5">${esc(m.intro)}</p>`;
   if (m.rows.length) {
     b += `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px;border-top:1px solid #e6eaef">${m.rows.map((r, i) => row(r[0], r[1], i === m.rows.length - 1)).join("")}</table>`;
@@ -289,4 +301,20 @@ export function buildEmail({ broker, account, status, lang = "id" }) {
     };
   }
   throw new Error("Status tidak valid");
+}
+
+// Email koreksi (ralat): isi sama dengan email hasil, ditambah banner koreksi.
+// Subjek berawalan "Koreksi:" / "Correction:" (utas Gmail terpisah supaya terlihat).
+export function buildCorrectionEmail({ broker, account, status, lang = "id" }) {
+  const base = buildEmail({ broker, account, status, lang });
+  const brokerName = canonicalBroker(broker);
+  const acc = String(account || "").trim();
+  const l = lang === "en" ? "en" : "id";
+  const m = status === "sukses" ? successModel(brokerName, acc, l) : failModel(brokerName, acc, l);
+  m.banner = { title: COPY[l].corrT, text: status === "sukses" ? COPY[l].corrOk : COPY[l].corrNo };
+  return {
+    subject: (l === "en" ? "Correction: " : "Koreksi: ") + base.subject,
+    text: renderText(m),
+    html: renderHtml(m),
+  };
 }
