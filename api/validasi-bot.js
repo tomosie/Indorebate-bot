@@ -2,7 +2,7 @@
 // Alur tombol: Sukses -> konfirmasi -> kirim | Gagal -> konfirmasi -> kirim (satu jenis balasan gagal).
 import { kv } from "@vercel/kv";
 import { tg, esc } from "./_lib/telegram.js";
-import { buildEmail } from "./_lib/templates.js";
+import { buildEmail, buildCorrectionEmail } from "./_lib/templates.js";
 import { sendReply } from "./_lib/mailer.js";
 import { pendingText, startKeyboard } from "./_lib/validasi-queue.js";
 
@@ -25,6 +25,37 @@ function edit(cq, text, keyboard) {
     parse_mode: "HTML",
     reply_markup: keyboard || { inline_keyboard: [] },
   });
+}
+
+const labelOf = (x) => (x === "sukses" ? "SUKSES" : "GAGAL");
+
+// Pesan hasil akhir (dipakai setelah kirim dan setelah ralat). Memuat riwayat ralat.
+function doneText(r) {
+  const head = r.result === "sukses" ? "✅ SELESAI: SUKSES" : "❌ SELESAI: GAGAL (bukan di bawah IB saya)";
+  const hist = (r.history || []).map((h, i) => `${i + 1}. ${labelOf(h.from)} → ${labelOf(h.to)} oleh ${esc(h.by)}, ${wibTime(new Date(h.at))}`);
+  return `${head}
+
+Broker: <b>${esc(r.broker)}</b>
+Akun: <code>${esc(r.account)}</code>
+Email terkirim ke: ${esc(r.email)}
+Oleh ${esc(r.by)}, ${wibTime(new Date(r.at))}
+ID: <code>${esc(r.id)}</code>${hist.length ? `\n\n✏️ <b>Riwayat ralat:</b>\n${hist.join("\n")}` : ""}`;
+}
+
+function doneKeyboard(r) {
+  const to = r.result === "sukses" ? "GAGAL" : "SUKSES";
+  return { inline_keyboard: [[{ text: `✏️ Ralat jadi ${to}`, callback_data: `v:${r.id}:r` }]] };
+}
+
+function confirmRalat(r, to) {
+  const extra = to === "gagal" ? "\nPengguna akan diminta mengabaikan password EA yang sudah dikirim." : "";
+  return `⚠️ <b>Konfirmasi RALAT</b>
+
+Akun <code>${esc(r.account)}</code> (<b>${esc(r.broker)}</b>)
+Hasil saat ini: <b>${labelOf(r.result)}</b>
+Diubah jadi: <b>${labelOf(to)}</b>
+
+Email koreksi akan dikirim ke ${esc(r.email)}.${extra}`;
 }
 
 function confirmSuccess(r) {
@@ -72,9 +103,72 @@ async function handleCallback(cq) {
 
   const r = await kv.get(`vreq:${id}`);
   if (!r) return answer(cq.id, "Request tidak ditemukan / kedaluwarsa", true);
-  if (r.status === "done") return answer(cq.id, "Sudah diproses sebelumnya", true);
+  const ralatActs = ["r", "rb", "ry"];
+  if (r.status === "done" && !ralatActs.includes(act)) return answer(cq.id, "Sudah diproses sebelumnya", true);
+  if (r.status !== "done" && ralatActs.includes(act)) return answer(cq.id, "Request ini belum diproses", true);
 
   const backRow = [{ text: "↩️ Kembali", callback_data: `v:${id}:b` }];
+
+  // ---- Ralat (setelah email hasil terkirim): boleh berulang, kirim email koreksi ----
+  if (act === "rb") {
+    await edit(cq, doneText(r), doneKeyboard(r));
+    return answer(cq.id);
+  }
+  if (act === "r") {
+    const to = r.result === "sukses" ? "gagal" : "sukses";
+    await edit(cq, confirmRalat(r, to), {
+      inline_keyboard: [
+        [{ text: `✅ Ya, kirim email koreksi (${labelOf(to)})`, callback_data: `v:${id}:ry:${to === "sukses" ? "s" : "g"}` }],
+        [{ text: "↩️ Batal", callback_data: `v:${id}:rb` }],
+      ],
+    });
+    return answer(cq.id);
+  }
+  if (act === "ry") {
+    const to = a1 === "s" ? "sukses" : a1 === "g" ? "gagal" : null;
+    if (!to) return answer(cq.id, "Data tombol tidak valid", true);
+    if (to === r.result) {
+      // Tombol lama: hasil sudah berubah, jangan kirim ulang.
+      await edit(cq, doneText(r), doneKeyboard(r)).catch(() => {});
+      return answer(cq.id, `Hasil sudah ${labelOf(to)}`, true);
+    }
+    const rlocked = await kv.set(`rlock:${id}`, 1, { nx: true, ex: 120 });
+    if (!rlocked) return answer(cq.id, "Sedang diproses...", false);
+
+    try {
+      const mail = buildCorrectionEmail({ broker: r.broker, account: r.account, status: to, lang: r.lang });
+      await Promise.race([
+        sendReply({ to: r.email, subject: mail.subject, text: mail.text, html: mail.html }),
+        new Promise((_, rej) => setTimeout(() => rej(new Error("Gmail tidak merespons dalam 20 detik")), 20000)),
+      ]);
+    } catch (e) {
+      await kv.del(`rlock:${id}`);
+      console.error("Kirim email koreksi gagal:", e);
+      const retryKb = {
+        inline_keyboard: [
+          [{ text: `✅ Ya, kirim email koreksi (${labelOf(to)})`, callback_data: cq.data }],
+          [{ text: "↩️ Batal", callback_data: `v:${id}:rb` }],
+        ],
+      };
+      await edit(cq, `${confirmRalat(r, to)}
+
+⚠️ <b>Email koreksi gagal terkirim:</b>
+<code>${esc(String(e.message).slice(0, 300))}</code>`, retryKb).catch((er) => console.error("Edit pesan gagal:", er.message));
+      return answer(cq.id, "Email koreksi gagal terkirim. Lihat pesan di channel.", true);
+    }
+
+    const by = cq.from.username ? "@" + cq.from.username : cq.from.first_name || String(cq.from.id);
+    const at = new Date().toISOString();
+    const upd = { ...r, result: to, history: [...(r.history || []), { from: r.result, to, by, at }] };
+    await kv.set(`vreq:${id}`, upd, { ex: 60 * 60 * 24 * 90 });
+    await kv.del(`rlock:${id}`);
+    await edit(cq, doneText(upd), doneKeyboard(upd)).catch((e) => console.error("Edit pesan gagal:", e.message));
+    await logSheet({
+      type: "ralat", id: r.id, broker: r.broker, account: r.account, name: r.name, email: r.email,
+      hasil: to, dari: r.result, alasan: "ralat", oleh: by, waktu: at,
+    });
+    return answer(cq.id, "Email koreksi terkirim ✅");
+  }
 
   if (act === "b") {
     await edit(cq, pendingText(r), startKeyboard(id));
@@ -127,14 +221,7 @@ async function handleCallback(cq) {
     const doneRec = { ...r, status: "done", result: status, by, at: new Date().toISOString() };
     await kv.set(`vreq:${id}`, doneRec, { ex: 60 * 60 * 24 * 90 });
 
-    const label = status === "sukses" ? "✅ SELESAI: SUKSES" : "❌ SELESAI: GAGAL (bukan di bawah IB saya)";
-    await edit(cq, `${label}
-
-Broker: <b>${esc(r.broker)}</b>
-Akun: <code>${esc(r.account)}</code>
-Email terkirim ke: ${esc(r.email)}
-Oleh ${esc(by)}, ${wibTime()}
-ID: <code>${esc(r.id)}</code>`).catch((e) => console.error("Edit pesan gagal:", e.message));
+    await edit(cq, doneText(doneRec), doneKeyboard(doneRec)).catch((e) => console.error("Edit pesan gagal:", e.message));
 
     await logSheet({
       id: r.id, broker: r.broker, account: r.account, name: r.name, email: r.email,
