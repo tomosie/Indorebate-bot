@@ -103,7 +103,7 @@ async function handleCallback(cq) {
     try {
       const mail = buildEmail({ broker: r.broker, account: r.account, status, lang: r.lang });
       await Promise.race([
-        sendReply({ to: r.email, subject: mail.subject, text: mail.text, inReplyTo: r.messageId || undefined }),
+        sendReply({ to: r.email, subject: mail.subject, text: mail.text, html: mail.html, inReplyTo: r.messageId || undefined }),
         new Promise((_, rej) => setTimeout(() => rej(new Error("Gmail tidak merespons dalam 20 detik")), 20000)),
       ]);
     } catch (e) {
