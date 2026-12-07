@@ -1,0 +1,84 @@
+// Inti percakapan CS yang dipakai bersama oleh bot Telegram dan chat web.
+// converse(): batas pesan -> riwayat -> model AI -> validasi tiket -> balasan -> notifikasi admin.
+import { kv } from "@vercel/kv";
+import { askModel } from "./cs-ai.js";
+import { SYSTEM_PROMPT } from "./cs-prompt.js";
+import { extractTicket, claimsForwarding, missingMessage, ticketId, extractNumbers, sanitizeUser, trimHistory } from "./cs-core.js";
+import { notifyAdmin } from "./cs-notify.js";
+
+export const HIST_TTL = 60 * 60 * 24; // riwayat chat hilang otomatis setelah 24 jam
+export const HOURLY_LIMIT = 20; // maksimal pesan per pengguna per jam
+export const FALLBACK =
+  "Mohon maaf, saya sedang mengalami gangguan. Silakan coba lagi beberapa saat lagi, atau tulis ke support@indorebate.com " +
+  "(sertakan broker, nomor akun, dan masalah Anda). / Sorry, I'm having trouble right now. Please try again shortly, or email support@indorebate.com " +
+  "(include your broker, account number, and issue).";
+export const LIMIT_MSG = "Anda sudah mengirim banyak pesan dalam satu jam terakhir. Silakan coba lagi nanti, atau tulis ke support@indorebate.com. / You have sent many messages in the last hour. Please try again later, or email support@indorebate.com.";
+
+/**
+ * @param {object} p
+ * @param {string} p.id        kunci percakapan (chatId Telegram, atau "web:<sid>")
+ * @param {string} p.rlId      kunci batas pesan (uid Telegram, atau "web:<sid>")
+ * @param {string} p.raw       pesan mentah pengguna
+ * @param {object} p.from      identitas untuk notifikasi admin
+ * @param {(text:string)=>Promise<void>} p.deliver  mengirim balasan ke pengguna (dipanggil sebelum notifikasi admin)
+ * @param {()=>void} [p.onThinking]  dipanggil sebelum model dipanggil (mis. indikator mengetik)
+ * @returns {Promise<{kind:"empty"|"limit"|"fallback"|"ok", reply?:string, ticket?:string|null, firstLimit?:boolean}>}
+ */
+export async function converse({ id, rlId, raw, from, deliver, onThinking }) {
+  const histKey = `cs:hist:${id}`;
+
+  const rlKey = `cs:rl:${rlId}:${Math.floor(Date.now() / 3600000)}`;
+  const n = await kv.incr(rlKey);
+  if (n === 1) await kv.expire(rlKey, 3700);
+  if (n > HOURLY_LIMIT) return { kind: "limit", reply: LIMIT_MSG, firstLimit: n === HOURLY_LIMIT + 1 };
+
+  const text = sanitizeUser(raw);
+  if (!text) return { kind: "empty" };
+
+  const hist = trimHistory(await kv.get(histKey));
+  const messages = [...hist, { role: "user", content: text }];
+  if (onThinking) onThinking();
+
+  let out;
+  try {
+    out = extractTicket(await askModel(SYSTEM_PROMPT, messages));
+  } catch (e) {
+    console.error("CS gagal menjawab:", e.message);
+    await deliver(FALLBACK);
+    await notifyAdmin({ from, system: "semua model gagal menjawab", history: messages });
+    return { kind: "fallback", reply: FALLBACK };
+  }
+
+  let replyText = out.reply || FALLBACK;
+  let ticketToSend = null;
+  if (out.ticket) {
+    ticketToSend = out.ticket;
+  } else if (out.attempted || claimsForwarding(replyText)) {
+    // Model mencoba membuat tiket (atau mengklaim sudah meneruskan) tanpa data lengkap: tidak ada tiket.
+    replyText = missingMessage(out.attempted ? out.missing : []);
+  }
+
+  // Satu tiket per percakapan: kiriman berikutnya dalam 30 menit menjadi balasan di bawah tiket pertama.
+  let tid = null, prev = null;
+  const escKey = `cs:esc:${id}`;
+  if (ticketToSend) {
+    prev = await kv.get(escKey);
+    if (prev?.id) tid = prev.id;
+    else {
+      const day = ticketId(0).slice(3, 9);
+      const seq = await kv.incr(`cs:tseq:${day}`);
+      if (seq === 1) await kv.expire(`cs:tseq:${day}`, 172800);
+      tid = ticketId(seq);
+    }
+    replyText += `\n\nNomor tiket / Ticket no.: ${tid}`;
+  }
+  await deliver(replyText);
+  const newHist = trimHistory([...messages, { role: "assistant", content: replyText }]);
+  await kv.set(histKey, newHist, { ex: HIST_TTL });
+  if (ticketToSend) {
+    const numbers = extractNumbers(newHist.filter((m) => m.role === "user").map((m) => m.content), [ticketToSend.account]);
+    const r = await notifyAdmin({ from, ticket: ticketToSend, id: tid, history: newHist, replyTo: prev?.mid, numbers });
+    if (r.ok) await kv.set(escKey, { id: tid, mid: prev?.mid ?? r.mid }, { ex: 1800 });
+  }
+  return { kind: "ok", reply: replyText, ticket: tid };
+}
