@@ -1,7 +1,7 @@
 // Fungsi murni untuk bot CS (tanpa dependensi), supaya mudah diuji.
 
 export const MAX_USER_CHARS = 1000;
-export const MAX_HISTORY = 12; // jumlah pesan terakhir yang dikirim ke model
+export const MAX_HISTORY = 20; // jumlah pesan terakhir yang dikirim ke model
 export const CATEGORIES = ["akun", "pembayaran", "keluhan", "teknis", "kerjasama", "lainnya"];
 
 const TICKET = /<<\s*TIKET\s*\|([^>]*?)>>/i;
@@ -45,18 +45,19 @@ export function extractTicket(raw) {
   };
 }
 
-const LABEL = {
-  problem: "Penjelasan masalah Anda / Description of your issue",
-  broker: "Broker",
-  account: 'Nomor akun trading / Trading account number (tulis "belum ada" / write "none" jika belum punya)',
-  email: "Email aktif untuk balasan admin / Active email for the admin's reply",
+// Pertanyaan per data (satu per satu), dipakai jika model gagal menyertakan data lengkap.
+const ASK = {
+  broker: "Broker apa yang Anda gunakan? / Which broker do you use?",
+  account: 'Berapa nomor akun trading Anda? (tulis "belum ada" jika belum punya) / What is your trading account number? (write "none" if you don\'t have one yet)',
+  email: "Email aktif mana yang bisa dipakai admin untuk membalas? / Which active email should our admin reply to?",
+  problem: "Terakhir, boleh jelaskan masalah atau keperluan Anda dengan sedikit lebih rinci? / Lastly, could you describe your issue or request in a bit more detail?",
 };
-// Pesan permintaan data, dipakai jika model gagal menyertakan data lengkap.
+const ORDER = ["broker", "account", "email", "problem"];
+// Minta SATU data berikutnya yang masih kurang (urutan: broker, akun, email, masalah).
 export function missingMessage(missing) {
-  const list = (missing && missing.length ? missing : ["problem", "broker", "account", "email"])
-    .map((k, i) => `${i + 1}. ${LABEL[k]}`)
-    .join("\n");
-  return `Untuk membuat tiket ke admin, mohon kirimkan / To open a ticket for our admin, please send:\n${list}`;
+  const set = new Set(missing && missing.length ? missing : ORDER);
+  const next = ORDER.find((k) => set.has(k)) || "broker";
+  return `Untuk membuat tiket ke admin, saya perlu beberapa data, satu per satu. / To open a ticket for our admin, I need a few details, one at a time.\n\n${ASK[next]}`;
 }
 
 // Nomor tiket: CS-YYMMDD-NNNN (tanggal WIB).
