@@ -1,9 +1,10 @@
 // Endpoint chat CS untuk situs (widget cs-widget.js). Memakai otak yang sama dengan bot Telegram (_lib/cs-chat.js).
-// POST /api/cs-web  { sid, message, page? }  -> { ok, reply, ticket?, limited? }
+// POST /api/cs-web  { sid, message, lang?, page? }  -> { ok, reply, ticket?, limited? }
 //                   { sid, action: "reset" } -> { ok }
 // Proteksi: CORS hanya untuk domain situs, batas per sesi (di converse), batas per IP, dan batas global harian.
 import { kv } from "@vercel/kv";
-import { converse, FALLBACK } from "./_lib/cs-chat.js";
+import { converse, fallbackFor } from "./_lib/cs-chat.js";
+import { normLang } from "./_lib/cs-core.js";
 
 export const config = { maxDuration: 30 };
 
@@ -15,7 +16,11 @@ const ORIGINS = new Set(
 const IP_LIMIT = Number(process.env.CS_WEB_IP_LIMIT) || 40; // pesan per IP per jam
 const DAILY_LIMIT = Number(process.env.CS_WEB_DAILY_LIMIT) || 1500; // total pesan web per hari (rem biaya AI)
 const MAX_BODY_CHARS = 2000;
-const BUSY_MSG = "Layanan chat sedang padat. Silakan coba lagi nanti, atau tulis ke support@indorebate.com. / Chat is busy right now. Please try again later, or email support@indorebate.com.";
+const BUSY_BY = {
+  id: "Layanan chat sedang padat. Silakan coba lagi nanti, atau tulis ke support@indorebate.com.",
+  en: "Chat is busy right now. Please try again later, or email support@indorebate.com.",
+};
+const BUSY_BOTH = BUSY_BY.id + " / " + BUSY_BY.en;
 
 function cors(req, res) {
   const origin = String(req.headers.origin || "").replace(/\/+$/, "");
@@ -48,6 +53,8 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true });
   }
 
+  const lang = normLang(body.lang); // "id" | "en" (pilihan pengguna di widget)
+  const busy = BUSY_BY[lang] || BUSY_BOTH;
   const message = body.message;
   if (typeof message !== "string" || !message.trim()) return res.status(400).json({ ok: false, error: "message" });
   if (message.length > MAX_BODY_CHARS) return res.status(413).json({ ok: false, error: "too_long" });
@@ -58,12 +65,12 @@ export default async function handler(req, res) {
     const ipKey = `cs:rlip:${clientIp(req)}:${hour}`;
     const ipN = await kv.incr(ipKey);
     if (ipN === 1) await kv.expire(ipKey, 3700);
-    if (ipN > IP_LIMIT) return res.status(200).json({ ok: true, reply: BUSY_MSG, limited: true });
+    if (ipN > IP_LIMIT) return res.status(200).json({ ok: true, reply: busy, limited: true });
 
     const dayKey = `cs:webday:${new Date().toISOString().slice(0, 10)}`;
     const dayN = await kv.incr(dayKey);
     if (dayN === 1) await kv.expire(dayKey, 172800);
-    if (dayN > DAILY_LIMIT) return res.status(200).json({ ok: true, reply: BUSY_MSG, limited: true });
+    if (dayN > DAILY_LIMIT) return res.status(200).json({ ok: true, reply: busy, limited: true });
 
     const page = typeof body.page === "string" ? body.page.replace(/[^\w\-./]/g, "").slice(0, 80) : "";
     let delivered = null;
@@ -71,15 +78,16 @@ export default async function handler(req, res) {
       id: key,
       rlId: key,
       raw: message,
+      lang,
       from: { web: true, id: sid.slice(0, 8), page },
       deliver: async (t) => { delivered = t; },
     });
 
     if (result.kind === "empty") return res.status(400).json({ ok: false, error: "message" });
     if (result.kind === "limit") return res.status(200).json({ ok: true, reply: result.reply, limited: true });
-    return res.status(200).json({ ok: true, reply: delivered || result.reply || FALLBACK, ticket: result.ticket || null });
+    return res.status(200).json({ ok: true, reply: delivered || result.reply || fallbackFor(lang), ticket: result.ticket || null });
   } catch (e) {
     console.error("cs-web error:", e);
-    return res.status(200).json({ ok: true, reply: FALLBACK, error: true });
+    return res.status(200).json({ ok: true, reply: fallbackFor(lang), error: true });
   }
 }

@@ -4,16 +4,12 @@
 // keempat data lengkap. Bot memvalidasi data itu, memberi nomor tiket, dan mengirimnya ke admin.
 // Admin membalas lewat email pengguna.
 import { kv } from "@vercel/kv";
-import { esc } from "./_lib/telegram.js";
-import { askModel } from "./_lib/cs-ai.js";
-import { SYSTEM_PROMPT } from "./_lib/cs-prompt.js";
-import { extractTicket, claimsForwarding, missingMessage, ticketId, extractNumbers, sanitizeUser, trimHistory } from "./_lib/cs-core.js";
+import { tgCs, adminChatId, notifyAdmin } from "./_lib/cs-notify.js";
+import { converse } from "./_lib/cs-chat.js";
+import { normLang } from "./_lib/cs-core.js";
 
 export const config = { maxDuration: 30 };
 
-const API = "https://api.telegram.org";
-const HIST_TTL = 60 * 60 * 24; // riwayat chat hilang otomatis setelah 24 jam
-const HOURLY_LIMIT = 20; // maksimal pesan per pengguna per jam
 
 const GREETING =
   "Halo! Saya Putri, asisten virtual CS Indorebate. Tanyakan seputar rebate, validasi akun, pindah mitra, atau tools gratis. " +
@@ -25,65 +21,29 @@ const GREETING_ID =
 const GREETING_EN =
   "Hello! I'm Putri, Indorebate's virtual support assistant. Ask me about rebates, account validation, switching partners, or the free tools.\n\n" +
   "Never send your trading password or OTP codes in this chat.";
-const FALLBACK =
-  "Mohon maaf, saya sedang mengalami gangguan. Silakan coba lagi beberapa saat lagi, atau tulis ke support@indorebate.com " +
-  "(sertakan broker, nomor akun, dan masalah Anda). / Sorry, I'm having trouble right now. Please try again shortly, or email support@indorebate.com " +
-  "(include your broker, account number, and issue).";
-const LIMIT_MSG = "Anda sudah mengirim banyak pesan dalam satu jam terakhir. Silakan coba lagi nanti, atau tulis ke support@indorebate.com.";
 
-async function tgCs(method, body) {
-  const token = process.env.CS_BOT_TOKEN;
-  if (!token) throw new Error("CS_BOT_TOKEN belum diset");
-  const r = await fetch(`${API}/bot${token}/${method}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(10000),
-  });
-  const data = await r.json().catch(() => ({}));
-  if (!data.ok) throw new Error(`Telegram ${method}: ${data.description || r.status}`);
-  return data.result;
-}
+const LANG_KEY = (chatId) => `cs:lang:${chatId}`;
+const LANG_TTL = 60 * 60 * 24 * 30; // pilihan bahasa diingat 30 hari
+const LANG_PROMPT = "Silakan pilih bahasa / Please choose your language:";
+const LANG_KB = {
+  inline_keyboard: [[
+    { text: "🇮🇩 Bahasa Indonesia", callback_data: "lang:id" },
+    { text: "🇬🇧 English", callback_data: "lang:en" },
+  ]],
+};
 
-// Abaikan spasi dan tanda kutip yang tidak sengaja ikut terketik di Vercel.
-const adminChatId = () => String(process.env.CS_ADMIN_CHAT_ID || "").trim().replace(/^["']+|["']+$/g, "").trim();
-
-const clip = (s, n) => (String(s).length > n ? String(s).slice(0, n) + "…" : String(s));
-
-async function notifyAdmin({ from, ticket, id, history, replyTo, system, numbers = [] }) {
-  const chatId = adminChatId();
-  if (!chatId) { console.error("CS_ADMIN_CHAT_ID belum diset, eskalasi tidak terkirim"); return { ok: false, error: "CS_ADMIN_CHAT_ID belum diset" }; }
-  const who = [from.first_name, from.last_name].filter(Boolean).join(" ") || "Tanpa nama";
-  const whoLine = `Dari: ${esc(who)}${from.username ? " (@" + esc(from.username) + ")" : ""} <code>${from.id}</code>`;
-  const tail = history
-    .slice(-4)
-    .map((m) => `${m.role === "user" ? "👤" : "🤖"} ${esc(clip(m.content, 300))}`)
-    .join("\n");
-  let text;
-  if (system) {
-    text = `⚠️ <b>CS: ${esc(system)}</b>\n${whoLine}\n\n<b>Percakapan terakhir</b>\n${tail}`;
-  } else {
-    const head = replyTo ? "📎 <b>Update tiket</b>" : "🎫 <b>Tiket CS</b>";
-    // <code> = ketuk untuk menyalin di Telegram. Tidak boleh bersarang di dalam <b>.
-    text = `${head} (${esc(ticket.category)})\n` +
-      `No. tiket: <code>${esc(id)}</code>\n${whoLine}\n` +
-      `Broker: ${esc(ticket.broker)}\n` +
-      `No. akun: <code>${esc(ticket.account)}</code>\n` +
-      `Email: <code>${esc(ticket.email)}</code> (balas lewat email)\n` +
-      (numbers.length ? `Nomor lain yang disebut pengguna (untuk dicek):\n${numbers.map((n) => `<code>${esc(n)}</code>`).join("\n")}\n` : "") +
-      `Masalah: ${esc(ticket.problem)}\n\n<b>Percakapan terakhir</b>\n${tail}`;
+async function handleLangChoice(cq) {
+  const chatId = cq.message?.chat?.id;
+  const lang = normLang(String(cq.data || "").split(":")[1]);
+  if (!chatId || cq.message?.chat?.type !== "private" || !lang) {
+    await tgCs("answerCallbackQuery", { callback_query_id: cq.id }).catch(() => {});
+    return;
   }
-  text = clip(text, 3900);
-  const body = { chat_id: chatId, text, parse_mode: "HTML", disable_web_page_preview: true };
-  if (replyTo) { body.reply_to_message_id = replyTo; body.allow_sending_without_reply = true; }
-  if (from.username) body.reply_markup = { inline_keyboard: [[{ text: "Buka chat pengguna", url: `https://t.me/${from.username}` }]] };
-  try {
-    const sent = await tgCs("sendMessage", body);
-    return { ok: true, mid: sent?.message_id };
-  } catch (e) {
-    console.error("Notif admin gagal:", e.message);
-    return { ok: false, error: e.message };
-  }
+  await kv.set(LANG_KEY(chatId), lang, { ex: LANG_TTL });
+  await tgCs("answerCallbackQuery", { callback_query_id: cq.id, text: lang === "en" ? "English" : "Bahasa Indonesia" }).catch(() => {});
+  // Hapus tombol pada pesan pilihan, lalu sapa dalam bahasa yang dipilih.
+  await tgCs("editMessageReplyMarkup", { chat_id: chatId, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } }).catch(() => {});
+  await tgCs("sendMessage", { chat_id: chatId, text: lang === "en" ? GREETING_EN : GREETING_ID, disable_web_page_preview: true });
 }
 
 async function handleMessage(msg) {
@@ -101,8 +61,18 @@ async function handleMessage(msg) {
 
   const start = raw.match(/^\/start(?:@\w+)?(?:\s+(\S+))?$/);
   if (start) {
-    // Tombol Chat CS di situs memakai ?start=web_id atau ?start=web_en
-    await reply(start[1] === "web_en" ? GREETING_EN : start[1] === "web_id" ? GREETING_ID : GREETING);
+    // Tautan dari situs memakai ?start=web_id atau ?start=web_en (bahasa sudah dipilih di situs)
+    const fromWeb = start[1] === "web_en" ? "en" : start[1] === "web_id" ? "id" : null;
+    if (fromWeb) {
+      await kv.set(LANG_KEY(chatId), fromWeb, { ex: LANG_TTL });
+      await reply(fromWeb === "en" ? GREETING_EN : GREETING_ID);
+    } else {
+      await tgCs("sendMessage", { chat_id: chatId, text: `${GREETING}\n\n${LANG_PROMPT}`, reply_markup: LANG_KB, disable_web_page_preview: true });
+    }
+    return;
+  }
+  if (/^\/(lang|bahasa|language)(?:@\w+)?$/i.test(raw)) {
+    await tgCs("sendMessage", { chat_id: chatId, text: LANG_PROMPT, reply_markup: LANG_KB });
     return;
   }
   if (raw === "/id") { await reply(`ID chat ini: ${chatId}\nID pengguna: ${uid}`); return; }
@@ -117,60 +87,18 @@ async function handleMessage(msg) {
   }
   if (raw === "/reset") { await kv.del(histKey); await reply("Percakapan direset. Silakan mulai bertanya lagi."); return; }
 
-  // Batas pesan per jam
-  const rlKey = `cs:rl:${uid}:${Math.floor(Date.now() / 3600000)}`;
-  const n = await kv.incr(rlKey);
-  if (n === 1) await kv.expire(rlKey, 3700);
-  if (n > HOURLY_LIMIT) { if (n === HOURLY_LIMIT + 1) await reply(LIMIT_MSG); return; }
-
-  const text = sanitizeUser(raw);
-  if (!text) return;
-
-  const hist = trimHistory(await kv.get(histKey));
-  const messages = [...hist, { role: "user", content: text }];
-  tgCs("sendChatAction", { chat_id: chatId, action: "typing" }).catch(() => {});
-
-  let out;
-  try {
-    out = extractTicket(await askModel(SYSTEM_PROMPT, messages));
-  } catch (e) {
-    console.error("CS gagal menjawab:", e.message);
-    await reply(FALLBACK);
-    await notifyAdmin({ from: msg.from, system: "semua model gagal menjawab", history: messages });
-    return;
-  }
-
-  let replyText = out.reply || FALLBACK;
-  let ticketToSend = null;
-  if (out.ticket) {
-    ticketToSend = out.ticket;
-  } else if (out.attempted || claimsForwarding(replyText)) {
-    // Model mencoba membuat tiket (atau mengklaim sudah meneruskan) tanpa data lengkap: tidak ada tiket.
-    replyText = missingMessage(out.attempted ? out.missing : []);
-  }
-
-  // Satu tiket per percakapan: kiriman berikutnya dalam 30 menit menjadi balasan di bawah tiket pertama.
-  let tid = null, prev = null;
-  const escKey = `cs:esc:${chatId}`;
-  if (ticketToSend) {
-    prev = await kv.get(escKey);
-    if (prev?.id) tid = prev.id;
-    else {
-      const day = ticketId(0).slice(3, 9);
-      const seq = await kv.incr(`cs:tseq:${day}`);
-      if (seq === 1) await kv.expire(`cs:tseq:${day}`, 172800);
-      tid = ticketId(seq);
-    }
-    replyText += `\n\nNomor tiket / Ticket no.: ${tid}`;
-  }
-  await reply(replyText);
-  const newHist = trimHistory([...messages, { role: "assistant", content: replyText }]);
-  await kv.set(histKey, newHist, { ex: HIST_TTL });
-  if (ticketToSend) {
-    const numbers = extractNumbers(newHist.filter((m) => m.role === "user").map((m) => m.content), [ticketToSend.account]);
-    const r = await notifyAdmin({ from: msg.from, ticket: ticketToSend, id: tid, history: newHist, replyTo: prev?.mid, numbers });
-    if (r.ok) await kv.set(escKey, { id: tid, mid: prev?.mid ?? r.mid }, { ex: 1800 });
-  }
+  // Batas pesan, riwayat, model AI, tiket, dan notifikasi admin ada di _lib/cs-chat.js (dipakai bersama chat web).
+  const res = await converse({
+    id: chatId,
+    rlId: uid,
+    raw,
+    lang: normLang(await kv.get(LANG_KEY(chatId))),
+    from: msg.from,
+    deliver: reply,
+    onThinking: () => tgCs("sendChatAction", { chat_id: chatId, action: "typing" }).catch(() => {}),
+  });
+  // Batas terlampaui: beri tahu sekali saja, selanjutnya diam.
+  if (res.kind === "limit" && res.firstLimit) await reply(res.reply);
 }
 
 export default async function handler(req, res) {
@@ -178,6 +106,15 @@ export default async function handler(req, res) {
   const secret = process.env.CS_WEBHOOK_SECRET;
   if (!secret || req.headers["x-telegram-bot-api-secret-token"] !== secret) {
     return res.status(401).json({ ok: false });
+  }
+  const cq = req.body?.callback_query;
+  if (cq?.data && String(cq.data).startsWith("lang:") && cq.from && !cq.from.is_bot) {
+    try {
+      await handleLangChoice(cq);
+    } catch (e) {
+      console.error("cs-bot lang error:", e);
+    }
+    return res.status(200).json({ ok: true });
   }
   const msg = req.body?.message;
   if (msg?.from && !msg.from.is_bot) {
