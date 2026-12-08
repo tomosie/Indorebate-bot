@@ -63,7 +63,7 @@ export async function converse({ id, rlId, raw, from, deliver, onThinking, lang:
   } catch (e) {
     console.error("CS gagal menjawab:", e.message);
     await deliver(fallbackFor(lang));
-    await notifyAdmin({ from, system: "semua model gagal menjawab", history: messages });
+    await notifyAdmin({ from, system: "semua model gagal menjawab: " + String(e.message).slice(0, 300), history: messages });
     return { kind: "fallback", reply: fallbackFor(lang) };
   }
 

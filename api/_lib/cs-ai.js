@@ -17,7 +17,7 @@ function providers() {
 export async function askModel(system, history) {
   const ps = providers();
   if (!ps.length) throw new Error("CS_AI_BASE_URL / CS_AI_API_KEY / CS_AI_MODEL belum diset");
-  let lastErr;
+  const errs = [];
   for (const p of ps) {
     try {
       const r = await fetch(`${p.base}/chat/completions`, {
@@ -37,9 +37,10 @@ export async function askModel(system, history) {
       if (!text || !String(text).trim()) throw new Error("jawaban kosong");
       return String(text).trim();
     } catch (e) {
-      lastErr = e;
+      errs.push(`${p.model}: ${String(e.message || e).replace(/\s+/g, " ").slice(0, 140)}`);
       console.error("CS AI gagal:", p.model, e.message);
     }
   }
-  throw lastErr;
+  // Gabungkan alasan gagal semua penyedia supaya notifikasi admin menunjukkan penyebabnya.
+  throw new Error(errs.join(" | "));
 }
