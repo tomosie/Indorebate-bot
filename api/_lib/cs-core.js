@@ -92,8 +92,19 @@ export function sanitizeUser(text) {
     .slice(0, MAX_USER_CHARS);
 }
 
+export const MAX_HISTORY_CHARS = 6000; // batas total karakter riwayat (menjaga ukuran permintaan ke model)
 export function trimHistory(h) {
-  return (Array.isArray(h) ? h : []).slice(-MAX_HISTORY);
+  const arr = (Array.isArray(h) ? h : []).slice(-MAX_HISTORY);
+  const out = [];
+  let total = 0;
+  for (let i = arr.length - 1; i >= 0; i--) {
+    const n = String(arr[i]?.content || "").length;
+    if (out.length && total + n > MAX_HISTORY_CHARS) break;
+    total += n;
+    out.unshift(arr[i]);
+  }
+  while (out.length && out[0].role !== "user") out.shift(); // riwayat harus diawali pesan pengguna
+  return out;
 }
 
 // Model kadang menyatakan "sudah saya teruskan ke admin" tanpa penanda tiket yang sah.
