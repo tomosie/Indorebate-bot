@@ -58,6 +58,16 @@ Diubah jadi: <b>${labelOf(to)}</b>
 Email koreksi akan dikirim ke ${esc(r.email)}.${extra}`;
 }
 
+// Tampilkan progres + hentikan animasi loading di tombol SEGERA. Jika proses terpotong (batas waktu fungsi),
+// pesan tidak menggantung di layar konfirmasi dan ada tombol untuk memeriksa status.
+function progress(cq, text, id) {
+  return Promise.all([
+    answer(cq.id, "Memproses…"),
+    edit(cq, text, { inline_keyboard: [[{ text: "🔄 Periksa status", callback_data: `v:${id}:chk` }]] })
+      .catch((e) => console.error("Edit progres gagal:", e.message)),
+  ]);
+}
+
 function confirmSuccess(r) {
   return `⚠️ <b>Konfirmasi SUKSES</b>
 
@@ -80,7 +90,7 @@ async function logSheet(payload) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ type: "hasil", ...payload }),
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(4000),
     });
   } catch (e) {
     console.error("Sheet log gagal:", e.message);
@@ -104,7 +114,11 @@ async function handleCallback(cq) {
   const r = await kv.get(`vreq:${id}`);
   if (!r) return answer(cq.id, "Request tidak ditemukan / kedaluwarsa", true);
   const ralatActs = ["r", "rb", "ry"];
-  if (r.status === "done" && !ralatActs.includes(act)) return answer(cq.id, "Sudah diproses sebelumnya", true);
+  if (r.status === "done" && !ralatActs.includes(act)) {
+    // Tampilan bisa tertinggal (proses terputus setelah email terkirim): pulihkan ke tampilan SELESAI.
+    await edit(cq, doneText(r), doneKeyboard(r)).catch(() => {});
+    return answer(cq.id, "Email sudah terkirim ✅", false);
+  }
   if (r.status !== "done" && ralatActs.includes(act)) return answer(cq.id, "Request ini belum diproses", true);
 
   const backRow = [{ text: "↩️ Kembali", callback_data: `v:${id}:b` }];
@@ -134,6 +148,7 @@ async function handleCallback(cq) {
     }
     const rlocked = await kv.set(`rlock:${id}`, 1, { nx: true, ex: 120 });
     if (!rlocked) return answer(cq.id, "Sedang diproses...", false);
+    await progress(cq, `⏳ <b>Mengirim email koreksi (${labelOf(to)})…</b>\nAkun <code>${esc(r.account)}</code> (<b>${esc(r.broker)}</b>)\nKe: ${esc(r.email)}`, id);
 
     try {
       const mail = buildCorrectionEmail({ broker: r.broker, account: r.account, status: to, lang: r.lang });
@@ -154,7 +169,7 @@ async function handleCallback(cq) {
 
 ⚠️ <b>Email koreksi gagal terkirim:</b>
 <code>${esc(String(e.message).slice(0, 300))}</code>`, retryKb).catch((er) => console.error("Edit pesan gagal:", er.message));
-      return answer(cq.id, "Email koreksi gagal terkirim. Lihat pesan di channel.", true);
+      return;
     }
 
     const by = cq.from.username ? "@" + cq.from.username : cq.from.first_name || String(cq.from.id);
@@ -167,9 +182,15 @@ async function handleCallback(cq) {
       type: "ralat", id: r.id, broker: r.broker, account: r.account, name: r.name, email: r.email,
       hasil: to, dari: r.result, alasan: "ralat", oleh: by, waktu: at,
     });
-    return answer(cq.id, "Email koreksi terkirim ✅");
+    return;
   }
 
+  if (act === "chk") {
+    if (await kv.get(`vlock:${id}`)) return answer(cq.id, "Masih diproses. Tunggu sebentar lalu tekan lagi.", false);
+    // Tidak terkunci dan belum selesai: proses sebelumnya terputus sebelum email terkirim.
+    await edit(cq, pendingText(r), startKeyboard(id)).catch(() => {});
+    return answer(cq.id, "Proses sebelumnya terputus, email belum terkirim. Silakan pilih lagi.", true);
+  }
   if (act === "b") {
     await edit(cq, pendingText(r), startKeyboard(id));
     return answer(cq.id);
@@ -193,6 +214,7 @@ async function handleCallback(cq) {
     // Kunci supaya tap ganda tidak mengirim email dua kali
     const locked = await kv.set(`vlock:${id}`, 1, { nx: true, ex: 120 });
     if (!locked) return answer(cq.id, "Sedang diproses...", false);
+    await progress(cq, `⏳ <b>Mengirim email ${status === "sukses" ? "SUKSES" : "GAGAL"}…</b>\nAkun <code>${esc(r.account)}</code> (<b>${esc(r.broker)}</b>)\nKe: ${esc(r.email)}`, id);
 
     try {
       const mail = buildEmail({ broker: r.broker, account: r.account, status, lang: r.lang });
@@ -214,7 +236,7 @@ async function handleCallback(cq) {
 
 ⚠️ <b>Email gagal terkirim:</b>
 <code>${esc(String(e.message).slice(0, 300))}</code>`, retryKb).catch((er) => console.error("Edit pesan gagal:", er.message));
-      return answer(cq.id, "Email gagal terkirim. Lihat pesan di channel.", true);
+      return; // loading sudah dihentikan di awal; kesalahan dan tombol coba lagi ada di pesan
     }
 
     const by = cq.from.username ? "@" + cq.from.username : cq.from.first_name || String(cq.from.id);
@@ -227,7 +249,7 @@ async function handleCallback(cq) {
       id: r.id, broker: r.broker, account: r.account, name: r.name, email: r.email,
       hasil: status, alasan: status === "gagal" ? "bukan di bawah IB" : "", oleh: by, waktu: doneRec.at,
     });
-    return answer(cq.id, "Email terkirim ✅");
+    return; // Log Sheet sengaja terakhir: jika terpotong, hanya log yang hilang
   }
   return answer(cq.id);
 }
