@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { kv } from '@vercel/kv';
 import { queueValidasi } from './_lib/validasi-queue.js';
-import { sendReply, sendAdminNotice } from './_lib/mailer.js';
+import { sendReply } from './_lib/mailer.js';
 
 // api/validasi.js
 // Endpoint pengganti Formspree untuk form validasi akun di indorebate.com/validasi.html
@@ -11,7 +11,6 @@ import { sendReply, sendAdminNotice } from './_lib/mailer.js';
 //   VALIDASI_CHAT_ID     -> chat_id channel "Validasi Indorebate" (-1003933395442)
 //   RESEND_API_KEY       -> sudah ada di project ini
 //   RESEND_FROM_EMAIL    -> sudah ada di project ini, isinya "Indorebate Validasi <noreply@indorebate.com>"
-//   ADMIN_EMAIL          -> penerima notifikasi admin (dikirim lewat Gmail, bukan Resend)
 //   TURNSTILE_SECRET_KEY -> BARU. Secret key dari https://dash.cloudflare.com/?to=/:account/turnstile
 //                           (pasangan dari site key yang dipasang di validasi.html). JANGAN taruh
 //                           di client, hanya sebagai env var Vercel.
@@ -20,7 +19,7 @@ import { sendReply, sendAdminNotice } from './_lib/mailer.js';
 
 // Vercel (paket Hobby) secara default MEMATIKAN serverless function setelah
 // 10 detik walau kode di dalamnya belum selesai. Handler ini sendiri
-// (verifikasi Turnstile + kirim Telegram + 2 email + simpan Google Sheet)
+// (verifikasi Turnstile + kirim Telegram + email konfirmasi + simpan Google Sheet)
 // dalam kondisi normal makan waktu ~5-15 detik, dan bisa lebih lama lagi
 // kalau kena cold start. Kalau function dimatikan Vercel di tengah jalan,
 // browser user tidak akan pernah menerima respons -> terlihat seperti form
@@ -228,17 +227,6 @@ async function sendUserConfirmation({ to, subject, html }) {
   ]);
 }
 
-// Email data request ke admin: dikirim lewat Gmail (bukan Resend), supaya kuota Resend
-// hanya terpakai untuk email konfirmasi ke user. Pengirimnya akun ADMIN_SMTP_USER kalau
-// diisi, kalau tidak akun GMAIL_USER. Reply-To diarahkan ke email pendaftar.
-async function sendAdminEmail({ to, subject, html, replyTo }) {
-  if (!to) throw new Error('ADMIN_EMAIL belum diset');
-  return await Promise.race([
-    sendAdminNotice({ to, subject, text: htmlToPlainText(html), html, replyTo }),
-    new Promise((_, reject) => setTimeout(() => reject(new Error('Gmail admin tidak merespons dalam 12 detik')), 12000)),
-  ]);
-}
-
 // Simpan data pendaftar ke Google Sheets (lewat Apps Script Web App) — arsip
 // permanen untuk dipakai lagi nanti (rekap, marketing, dll). Ini TIDAK
 // mengubah apa pun yang user lihat: user tetap cukup submit form ini saja,
@@ -380,37 +368,8 @@ export default async function handler(req, res) {
       `📧 Email: ${escapeHtml(email)}\n` +
       `🕒 ${now} WIB`;
 
-    // --- 2 & 3. Kirim email ke admin (detail lengkap) & ke user (konfirmasi) ---
+    // --- 2. Kirim email konfirmasi ke user (admin cukup lewat Telegram + Google Sheet) ---
     // Bahasa email mengikuti halaman asal form (lang = 'en' atau 'id').
-    const adminEmailHtml = lang === 'ms'
-      ? `
-      <h2>Pengesahan Akaun Baharu (borang Melayu)</h2>
-      <p><strong>Nama:</strong> ${escapeHtml(full_name)}</p>
-      <p><strong>No. Akaun:</strong> ${escapeHtml(account_number)}</p>
-      <p><strong>Broker:</strong> ${escapeHtml(broker_name)}</p>
-      <p><strong>E-mel:</strong> ${escapeHtml(email)}</p>
-      <p><strong>Masa:</strong> ${now} WIB</p>
-      <p><strong>Bahasa:</strong> Melayu (klien ini menggunakan versi Melayu laman web; balas dalam Bahasa Melayu)</p>
-    `
-      : lang === 'en'
-      ? `
-      <h2>New Account Validation (English form)</h2>
-      <p><strong>Name:</strong> ${escapeHtml(full_name)}</p>
-      <p><strong>Account No.:</strong> ${escapeHtml(account_number)}</p>
-      <p><strong>Broker:</strong> ${escapeHtml(broker_name)}</p>
-      <p><strong>Email:</strong> ${escapeHtml(email)}</p>
-      <p><strong>Time:</strong> ${nowEn} WIB (Jakarta time)</p>
-      <p><strong>Language:</strong> English (this client used the English version of the site)</p>
-    `
-      : `
-      <h2>Validasi Akun Baru</h2>
-      <p><strong>Nama:</strong> ${escapeHtml(full_name)}</p>
-      <p><strong>No. Akun:</strong> ${escapeHtml(account_number)}</p>
-      <p><strong>Broker:</strong> ${escapeHtml(broker_name)}</p>
-      <p><strong>Email:</strong> ${escapeHtml(email)}</p>
-      <p><strong>Waktu:</strong> ${now} WIB</p>
-    `;
-
     const userEmailHtml = lang === 'ms'
       ? `
       <p>Helo ${escapeHtml(full_name)},</p>
@@ -450,19 +409,14 @@ export default async function handler(req, res) {
       <p>— Tim Indorebate</p>
     `;
 
-    const adminSubject = lang === 'en'
-      ? `New Account Validation (EN) — ${account_number} — ${full_name}`
-      : lang === 'ms'
-        ? `Pengesahan Akaun Baharu (MS) — ${account_number} — ${full_name}`
-        : `Validasi Akun Baru — ${account_number} — ${full_name}`;
     const userSubject = lang === 'en'
       ? 'Your Account Validation Request Has Been Received — Indorebate'
       : lang === 'ms'
         ? 'Permintaan Pengesahan Akaun Anda Telah Diterima — Indorebate'
         : 'Permintaan Validasi Akun Anda Sudah Diterima — Indorebate';
 
-    // Jalankan Telegram + kedua email + simpan Google Sheet secara paralel.
-    // Kalau salah satu gagal, jangan gagalkan seluruh request selama kedua email (jalur utama) berhasil.
+    // Jalankan Telegram + email konfirmasi user + simpan Google Sheet secara paralel.
+    // Hanya kegagalan Telegram yang menggagalkan request (lihat di bawah).
     const results = await Promise.allSettled([
       notifyTelegram(telegramText, {
         name: full_name,
@@ -470,12 +424,6 @@ export default async function handler(req, res) {
         broker: broker_name,
         email,
         lang,
-      }),
-      sendAdminEmail({
-        to: process.env.ADMIN_EMAIL,
-        subject: adminSubject,
-        html: adminEmailHtml,
-        replyTo: email, // reply dari email admin akan otomatis terarah ke email client
       }),
       sendUserConfirmation({
         to: email,
@@ -485,13 +433,10 @@ export default async function handler(req, res) {
       saveToGoogleSheet({ full_name, account_number, broker_name, email }),
     ]);
 
-    const [telegramResult, adminEmailResult, userEmailResult, sheetResult] = results;
+    const [telegramResult, userEmailResult, sheetResult] = results;
 
     if (telegramResult.status === 'rejected') {
       console.error('Telegram gagal:', telegramResult.reason);
-    }
-    if (adminEmailResult.status === 'rejected') {
-      console.error('Email admin gagal:', adminEmailResult.reason);
     }
     if (userEmailResult.status === 'rejected') {
       console.error('Email user gagal:', userEmailResult.reason);
