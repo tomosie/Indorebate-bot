@@ -128,16 +128,56 @@ async function sendTelegramMessage(text) {
   return data;
 }
 
+// Ringkas penyebab error untuk ditampilkan di kartu cadangan: tanpa token,
+// tanpa HTML, maksimal 220 karakter.
+function describeError(err) {
+  const raw = String((err && (err.message || err)) || 'error tidak diketahui');
+  const cause = err && err.cause && (err.cause.code || err.cause.message);
+  const msg = (cause ? raw + ' (' + cause + ')' : raw)
+    .replace(/bot\d+:[\w-]+/g, 'bot***')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return msg.length > 220 ? msg.slice(0, 217) + '...' : msg;
+}
+
+// Satu percobaan queueValidasi dengan batas waktu, supaya total (2 percobaan +
+// notifikasi lama) tetap di bawah maxDuration 30 detik.
+function queueWithTimeout(data, ms) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('timeout ' + ms / 1000 + ' dtk')), ms);
+  });
+  return Promise.race([queueValidasi(data), timeout]).finally(() => clearTimeout(timer));
+}
+
 // Kirim request ke antrian bot baru (pesan Telegram dengan tombol Sukses/Gagal).
-// Kalau gagal (mis. KV atau bot baru bermasalah), jatuh ke notifikasi lama
-// supaya submission tidak hilang. Pesan lama tidak punya tombol: proses manual.
+// Gagal -> coba ulang SEKALI setelah jeda singkat. Masih gagal -> jatuh ke
+// notifikasi lama beserta penyebab error, supaya submission tidak hilang.
+// Pesan lama tidak punya tombol: proses manual.
+// Catatan: bila percobaan pertama sebenarnya terkirim tetapi responsnya hilang,
+// retry bisa menghasilkan dua kartu untuk request yang sama (aman, tinggal abaikan satu).
 async function notifyTelegram(telegramText, data) {
+  let firstErr;
   try {
-    await queueValidasi(data);
+    await queueWithTimeout(data, 9000);
+    return;
   } catch (err) {
-    console.error('queueValidasi gagal, pakai notifikasi lama:', err);
+    firstErr = err;
+    console.error('queueValidasi gagal (percobaan 1), mencoba ulang:', err);
+  }
+  await new Promise((r) => setTimeout(r, 400));
+  try {
+    await queueWithTimeout(data, 9000);
+    return;
+  } catch (err) {
+    console.error('queueValidasi gagal (percobaan 2), pakai notifikasi lama:', err);
+    const reason = describeError(err);
+    const first = describeError(firstErr);
     await sendTelegramMessage(
-      telegramText + '\n\n⚠️ Tombol hasil tidak tersedia, balas manual.'
+      telegramText +
+        '\n\n⚠️ Tombol hasil tidak tersedia, balas manual.' +
+        '\nPenyebab: <code>' + escapeHtml(reason) + '</code>' +
+        (first !== reason ? '\nPercobaan 1: <code>' + escapeHtml(first) + '</code>' : '')
     );
   }
 }
