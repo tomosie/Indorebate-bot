@@ -366,6 +366,7 @@ export default async function handler(req, res) {
       `🔢 No. Akun: ${escapeHtml(account_number)}\n` +
       `🏦 Broker: ${escapeHtml(broker_name)}\n` +
       `📧 Email: ${escapeHtml(email)}\n` +
+      `🌐 Bahasa email: <b>${lang === 'en' ? 'English' : lang === 'ms' ? 'Melayu' : 'Indonesia'}</b>\n` +
       `🕒 ${now} WIB`;
 
     // --- 2. Kirim email konfirmasi ke user (admin cukup lewat Telegram + Google Sheet) ---
