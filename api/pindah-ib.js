@@ -68,6 +68,7 @@ const BROKER_LINKS = {
 // Bahasa ditentukan oleh parameter /start dari link di website:
 //   t.me/<bot>?start=pindah     -> Indonesia (default)
 //   t.me/<bot>?start=pindah_en  -> English
+//   t.me/<bot>?start=pindah_ms  -> Melayu
 // Bahasa dibawa lewat callback_data tombol (pindah_en_<broker>), jadi tidak perlu
 // menyimpan apa pun di KV. Tombol lama (pindah_<broker>) tetap berfungsi (Indonesia).
 const TEXT = {
@@ -81,6 +82,17 @@ const TEXT = {
     chosen: (name, url) =>
       `✅ Kamu memilih pindah mitra ke *${name}*.\n\n` +
       `Silakan lanjutkan proses pindah mitra di sini:\n${url}`,
+  },
+  ms: {
+    welcome:
+      '👋 Selamat datang ke *IndoRebate*!\n\n' +
+      'Anda mahu tukar rakan kongsi ke broker mana? Sila pilih salah satu di bawah:',
+    unknown: 'Pilihan tidak dikenali, sila cuba lagi.',
+    back: '↩️ Pilih broker lain',
+    preparing: (name) => `Menyediakan pautan ${name}...`,
+    chosen: (name, url) =>
+      `✅ Anda memilih untuk tukar rakan kongsi ke *${name}*.\n\n` +
+      `Sila teruskan proses tukar rakan kongsi di sini:\n${url}`,
   },
   en: {
     welcome:
@@ -97,14 +109,14 @@ const TEXT = {
 
 function brokerUrl(brokerKey, lang) {
   const b = BROKER_LINKS[brokerKey];
-  return lang === 'en'
-    ? `https://indorebate.com/${b.en}`
-    : `https://indorebate.com/id/${b.id}`;
+  if (lang === 'en') return `https://indorebate.com/${b.en}`;
+  if (lang === 'ms') return `https://indorebate.com/ms/${b.id.replace('pindah-ib-', 'tukar-rakan-kongsi-')}`;
+  return `https://indorebate.com/id/${b.id}`;
 }
 
 // callback_data: Indonesia = "pindah_<broker>", English = "pindah_en_<broker>"
 function cb(brokerKey, lang) {
-  return lang === 'en' ? brokerKey.replace('pindah_', 'pindah_en_') : brokerKey;
+  return lang === 'en' || lang === 'ms' ? brokerKey.replace('pindah_', `pindah_${lang}_`) : brokerKey;
 }
 
 function buildBrokerKeyboard(lang = 'id') {
@@ -120,7 +132,7 @@ function buildBrokerKeyboard(lang = 'id') {
 // Setelah user memilih broker, pesan diganti dengan link + satu tombol untuk
 // kembali ke daftar broker (supaya salah klik bisa diperbaiki).
 function buildBackKeyboard(lang) {
-  const data = lang === 'en' ? 'pindah_en_back' : 'pindah_back';
+  const data = lang === 'en' ? 'pindah_en_back' : lang === 'ms' ? 'pindah_ms_back' : 'pindah_back';
   return Markup.inlineKeyboard([[Markup.button.callback(TEXT[lang].back, data)]]);
 }
 
@@ -128,7 +140,7 @@ function buildBackKeyboard(lang) {
 
 bot.start(async (ctx) => {
   await logAccess(ctx.from.id);
-  const lang = ctx.startPayload === 'pindah_en' ? 'en' : 'id';
+  const lang = ctx.startPayload === 'pindah_en' ? 'en' : ctx.startPayload === 'pindah_ms' ? 'ms' : 'id';
   await ctx.reply(TEXT[lang].welcome, {
     parse_mode: 'Markdown',
     ...buildBrokerKeyboard(lang),
@@ -139,9 +151,9 @@ bot.start(async (ctx) => {
 // yang diawali "pindah_", baik versi Indonesia maupun English)
 bot.action(/^pindah_.+/, async (ctx) => {
   const data = ctx.callbackQuery.data;
-  const lang = data.startsWith('pindah_en_') ? 'en' : 'id';
+  const lang = data.startsWith('pindah_en_') ? 'en' : data.startsWith('pindah_ms_') ? 'ms' : 'id';
   // normalisasi ke kunci standar "pindah_<broker>" (dipakai statistik & laporan)
-  const brokerKey = lang === 'en' ? data.replace('pindah_en_', 'pindah_') : data;
+  const brokerKey = lang === 'en' || lang === 'ms' ? data.replace(`pindah_${lang}_`, 'pindah_') : data;
   // Tombol "pilih broker lain": tampilkan lagi sapaan + daftar broker
   if (brokerKey === 'pindah_back') {
     await ctx.answerCbQuery();

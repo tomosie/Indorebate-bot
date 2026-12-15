@@ -18,19 +18,25 @@ const GREETING =
 const GREETING_ID =
   "Halo! Saya Putri, asisten virtual CS Indorebate. Tanyakan seputar rebate, validasi akun, pindah mitra, atau tools gratis.\n\n" +
   "Jangan pernah mengirim password trading atau kode OTP di chat ini.";
+const GREETING_MS =
+  "Helo! Saya Putri, pembantu maya CS Indorebate. Tanya tentang rebat, pengesahan akaun, tukar rakan kongsi atau alat percuma.\n\n" +
+  "Jangan sekali-kali menghantar kata laluan trading atau kod OTP dalam sembang ini.";
 const GREETING_EN =
   "Hello! I'm Putri, Indorebate's virtual support assistant. Ask me about rebates, account validation, switching partners, or the free tools.\n\n" +
   "Never send your trading password or OTP codes in this chat.";
 
 const LANG_KEY = (chatId) => `cs:lang:${chatId}`;
 const LANG_TTL = 60 * 60 * 24 * 30; // pilihan bahasa diingat 30 hari
-const LANG_PROMPT = "Silakan pilih bahasa / Please choose your language:";
+const LANG_PROMPT = "Silakan pilih bahasa / Sila pilih bahasa / Please choose your language:";
 const LANG_KB = {
   inline_keyboard: [[
     { text: "🇮🇩 Bahasa Indonesia", callback_data: "lang:id" },
+    { text: "🇲🇾 Bahasa Melayu", callback_data: "lang:ms" },
     { text: "🇬🇧 English", callback_data: "lang:en" },
   ]],
 };
+
+const greetingFor = (l) => (l === "en" ? GREETING_EN : l === "ms" ? GREETING_MS : GREETING_ID);
 
 async function handleLangChoice(cq) {
   const chatId = cq.message?.chat?.id;
@@ -40,10 +46,10 @@ async function handleLangChoice(cq) {
     return;
   }
   await kv.set(LANG_KEY(chatId), lang, { ex: LANG_TTL });
-  await tgCs("answerCallbackQuery", { callback_query_id: cq.id, text: lang === "en" ? "English" : "Bahasa Indonesia" }).catch(() => {});
+  await tgCs("answerCallbackQuery", { callback_query_id: cq.id, text: lang === "en" ? "English" : lang === "ms" ? "Bahasa Melayu" : "Bahasa Indonesia" }).catch(() => {});
   // Hapus tombol pada pesan pilihan, lalu sapa dalam bahasa yang dipilih.
   await tgCs("editMessageReplyMarkup", { chat_id: chatId, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } }).catch(() => {});
-  await tgCs("sendMessage", { chat_id: chatId, text: lang === "en" ? GREETING_EN : GREETING_ID, disable_web_page_preview: true });
+  await tgCs("sendMessage", { chat_id: chatId, text: greetingFor(lang), disable_web_page_preview: true });
 }
 
 async function handleMessage(msg) {
@@ -53,7 +59,7 @@ async function handleMessage(msg) {
   const reply = (text) => tgCs("sendMessage", { chat_id: chatId, text: String(text).slice(0, 4000), disable_web_page_preview: true });
 
   if (typeof msg.text !== "string") {
-    await reply("Maaf, saya hanya bisa membaca pesan teks. Sorry, I can only read text messages.");
+    await reply("Maaf, saya hanya bisa membaca pesan teks. / Maaf, saya hanya boleh membaca mesej teks. / Sorry, I can only read text messages.");
     return;
   }
   const raw = msg.text.trim();
@@ -61,11 +67,11 @@ async function handleMessage(msg) {
 
   const start = raw.match(/^\/start(?:@\w+)?(?:\s+(\S+))?$/);
   if (start) {
-    // Tautan dari situs memakai ?start=web_id atau ?start=web_en (bahasa sudah dipilih di situs)
-    const fromWeb = start[1] === "web_en" ? "en" : start[1] === "web_id" ? "id" : null;
+    // Tautan dari situs memakai ?start=web_id, ?start=web_ms atau ?start=web_en (bahasa sudah dipilih di situs)
+    const fromWeb = start[1] === "web_en" ? "en" : start[1] === "web_id" ? "id" : start[1] === "web_ms" ? "ms" : null;
     if (fromWeb) {
       await kv.set(LANG_KEY(chatId), fromWeb, { ex: LANG_TTL });
-      await reply(fromWeb === "en" ? GREETING_EN : GREETING_ID);
+      await reply(greetingFor(fromWeb));
     } else {
       await tgCs("sendMessage", { chat_id: chatId, text: `${GREETING}\n\n${LANG_PROMPT}`, reply_markup: LANG_KB, disable_web_page_preview: true });
     }

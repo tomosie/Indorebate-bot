@@ -18,6 +18,7 @@ const DAILY_LIMIT = Number(process.env.CS_WEB_DAILY_LIMIT) || 1500; // total pes
 const MAX_BODY_CHARS = 2000;
 const BUSY_BY = {
   id: "Layanan chat sedang padat. Silakan coba lagi nanti, atau tulis ke support@indorebate.com.",
+  ms: "Perkhidmatan sembang sedang sibuk. Sila cuba lagi nanti, atau tulis kepada support@indorebate.com.",
   en: "Chat is busy right now. Please try again later, or email support@indorebate.com.",
 };
 const BUSY_BOTH = BUSY_BY.id + " / " + BUSY_BY.en;
@@ -53,7 +54,7 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true });
   }
 
-  const lang = normLang(body.lang); // "id" | "en" (pilihan pengguna di widget)
+  const lang = normLang(body.lang); // "id" | "ms" | "en" (pilihan pengguna di widget)
   const busy = BUSY_BY[lang] || BUSY_BOTH;
   const message = body.message;
   if (typeof message !== "string" || !message.trim()) return res.status(400).json({ ok: false, error: "message" });

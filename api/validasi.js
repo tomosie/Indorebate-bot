@@ -261,9 +261,9 @@ export default async function handler(req, res) {
     const broker_name = typeof body.broker_name === 'string' ? body.broker_name.trim() : '';
     const email = typeof body.email === 'string' ? body.email.trim() : '';
     const turnstileToken = typeof body.cf_turnstile_response === 'string' ? body.cf_turnstile_response : '';
-    // Bahasa halaman asal form ('en' dari /en/validasi.html). Selain 'en' dianggap Indonesia.
+    // Bahasa halaman asal form ('en' dari halaman Inggris, 'ms' dari /ms/pengesahan.html). Selain itu dianggap Indonesia.
     // Hanya mempengaruhi bahasa email; validasi dan notifikasi Telegram tidak berubah.
-    const lang = body.lang === 'en' ? 'en' : 'id';
+    const lang = body.lang === 'en' || body.lang === 'ms' ? body.lang : 'id';
     // Honeypot: field ini tidak pernah terlihat/terisi oleh user asli.
     // Kalau terisi, diam-diam balas "sukses" tanpa memproses apa pun,
     // supaya bot tidak tahu ia terdeteksi dan tidak mencoba variasi lain.
@@ -274,16 +274,16 @@ export default async function handler(req, res) {
 
     // --- Validasi ulang di server, jangan percaya input client ---
     if (full_name.length < 2) {
-      return res.status(400).json({ success: false, error: 'Nama tidak valid.' });
+      return res.status(400).json({ success: false, error: lang === 'ms' ? 'Nama tidak sah.' : 'Nama tidak valid.' });
     }
     if (!/^[0-9]+$/.test(account_number)) {
-      return res.status(400).json({ success: false, error: 'Nomor akun tidak valid.' });
+      return res.status(400).json({ success: false, error: lang === 'ms' ? 'Nombor akaun tidak sah.' : 'Nomor akun tidak valid.' });
     }
     if (!ALLOWED_BROKERS.includes(broker_name)) {
-      return res.status(400).json({ success: false, error: 'Broker tidak valid.' });
+      return res.status(400).json({ success: false, error: lang === 'ms' ? 'Broker tidak sah.' : 'Broker tidak valid.' });
     }
     if (!isValidEmail(email)) {
-      return res.status(400).json({ success: false, error: 'Email tidak valid.' });
+      return res.status(400).json({ success: false, error: lang === 'ms' ? 'E-mel tidak sah.' : 'Email tidak valid.' });
     }
 
     // --- Anti-spam: captcha wajib valid sebelum lanjut ---
@@ -298,14 +298,14 @@ export default async function handler(req, res) {
       console.error('Turnstile config error:', err);
       return res.status(500).json({
         success: false,
-        error: 'Verifikasi keamanan belum dikonfigurasi. Hubungi admin.',
+        error: lang === 'ms' ? 'Pengesahan keselamatan belum dikonfigurasikan. Hubungi admin.' : 'Verifikasi keamanan belum dikonfigurasi. Hubungi admin.',
       });
     }
     if (!turnstileResult.success) {
       console.warn('Turnstile verification failed:', turnstileResult.reason);
       return res.status(400).json({
         success: false,
-        error: 'Verifikasi keamanan gagal atau kedaluwarsa. Silakan muat ulang halaman dan coba lagi.',
+        error: lang === 'ms' ? 'Pengesahan keselamatan gagal atau telah tamat tempoh. Sila muat semula halaman dan cuba lagi.' : 'Verifikasi keamanan gagal atau kedaluwarsa. Silakan muat ulang halaman dan coba lagi.',
       });
     }
 
@@ -342,7 +342,17 @@ export default async function handler(req, res) {
 
     // --- 2 & 3. Kirim email ke admin (detail lengkap) & ke user (konfirmasi) ---
     // Bahasa email mengikuti halaman asal form (lang = 'en' atau 'id').
-    const adminEmailHtml = lang === 'en'
+    const adminEmailHtml = lang === 'ms'
+      ? `
+      <h2>Pengesahan Akaun Baharu (borang Melayu)</h2>
+      <p><strong>Nama:</strong> ${escapeHtml(full_name)}</p>
+      <p><strong>No. Akaun:</strong> ${escapeHtml(account_number)}</p>
+      <p><strong>Broker:</strong> ${escapeHtml(broker_name)}</p>
+      <p><strong>E-mel:</strong> ${escapeHtml(email)}</p>
+      <p><strong>Masa:</strong> ${now} WIB</p>
+      <p><strong>Bahasa:</strong> Melayu (klien ini menggunakan versi Melayu laman web; balas dalam Bahasa Melayu)</p>
+    `
+      : lang === 'en'
       ? `
       <h2>New Account Validation (English form)</h2>
       <p><strong>Name:</strong> ${escapeHtml(full_name)}</p>
@@ -361,7 +371,20 @@ export default async function handler(req, res) {
       <p><strong>Waktu:</strong> ${now} WIB</p>
     `;
 
-    const userEmailHtml = lang === 'en'
+    const userEmailHtml = lang === 'ms'
+      ? `
+      <p>Helo ${escapeHtml(full_name)},</p>
+      <p>Terima kasih, permintaan pengesahan akaun trading anda di <strong>Indorebate</strong> telah kami terima dengan butiran berikut:</p>
+      <ul>
+        <li><strong>No. Akaun:</strong> ${escapeHtml(account_number)}</li>
+        <li><strong>Broker:</strong> ${escapeHtml(broker_name)}</li>
+      </ul>
+      <p>Pasukan kami akan memproses pengesahan ini dalam tempoh 1x24 jam. <strong>Hasil pengesahan (berjaya atau tidak) akan kami maklumkan melalui e-mel berasingan.</strong> Sila semak juga folder Spam jika e-mel belum diterima.</p>
+      <p><strong>E-mel ini dihantar secara automatik daripada alamat yang tidak menerima balasan. Sila jangan membalas e-mel ini.</strong></p>
+      <p>Jika anda tidak membuat permintaan ini, abaikan e-mel ini.</p>
+      <p>— Pasukan Indorebate</p>
+    `
+      : lang === 'en'
       ? `
       <p>Hello ${escapeHtml(full_name)},</p>
       <p>Thank you, we have received your trading account validation request at <strong>Indorebate</strong> with the following details:</p>
@@ -389,10 +412,14 @@ export default async function handler(req, res) {
 
     const adminSubject = lang === 'en'
       ? `New Account Validation (EN) — ${account_number} — ${full_name}`
-      : `Validasi Akun Baru — ${account_number} — ${full_name}`;
+      : lang === 'ms'
+        ? `Pengesahan Akaun Baharu (MS) — ${account_number} — ${full_name}`
+        : `Validasi Akun Baru — ${account_number} — ${full_name}`;
     const userSubject = lang === 'en'
       ? 'Your Account Validation Request Has Been Received — Indorebate'
-      : 'Permintaan Validasi Akun Anda Sudah Diterima — Indorebate';
+      : lang === 'ms'
+        ? 'Permintaan Pengesahan Akaun Anda Telah Diterima — Indorebate'
+        : 'Permintaan Validasi Akun Anda Sudah Diterima — Indorebate';
 
     // Jalankan Telegram + kedua email + simpan Google Sheet secara paralel.
     // Kalau salah satu gagal, jangan gagalkan seluruh request selama kedua email (jalur utama) berhasil.
@@ -447,7 +474,7 @@ export default async function handler(req, res) {
       if (dupKey) await kv.del(dupKey).catch(() => {});
       return res.status(502).json({
         success: false,
-        error: 'Data validasi belum berhasil terkirim. Silakan coba lagi dalam beberapa saat, atau hubungi Customer Service kami (https://t.me/cs_indorebate_bot?start=web_id).',
+        error: lang === 'ms' ? 'Data pengesahan belum berjaya dihantar. Sila cuba lagi sebentar lagi, atau hubungi Khidmat Pelanggan kami (https://t.me/cs_indorebate_bot?start=web_ms).' : 'Data validasi belum berhasil terkirim. Silakan coba lagi dalam beberapa saat, atau hubungi Customer Service kami (https://t.me/cs_indorebate_bot?start=web_id).',
       });
     }
 

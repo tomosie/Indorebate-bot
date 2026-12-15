@@ -14,10 +14,12 @@ export const FALLBACK =
   "(include your broker, account number, and issue).";
 export const FALLBACK_BY = {
   id: "Mohon maaf, saya sedang mengalami gangguan. Silakan coba lagi beberapa saat lagi, atau tulis ke support@indorebate.com (sertakan broker, nomor akun, dan masalah Anda).",
+  ms: "Maaf, saya sedang mengalami gangguan. Sila cuba lagi sebentar lagi, atau tulis kepada support@indorebate.com (sertakan broker, nombor akaun dan masalah anda).",
   en: "Sorry, I'm having trouble right now. Please try again shortly, or email support@indorebate.com (include your broker, account number, and issue).",
 };
 export const LIMIT_BY = {
   id: "Anda sudah mengirim banyak pesan dalam satu jam terakhir. Silakan coba lagi nanti, atau tulis ke support@indorebate.com.",
+  ms: "Anda telah menghantar banyak mesej dalam sejam yang lalu. Sila cuba lagi nanti, atau tulis kepada support@indorebate.com.",
   en: "You have sent many messages in the last hour. Please try again later, or email support@indorebate.com.",
 };
 export const fallbackFor = (lang) => FALLBACK_BY[lang] || FALLBACK;
@@ -26,6 +28,7 @@ export const limitFor = (lang) => LIMIT_BY[lang] || LIMIT_MSG;
 // Bahasa yang dipilih pengguna dikunci lewat instruksi tambahan di akhir prompt.
 const LANG_NOTE = {
   id: "\n\nBAHASA: Pengguna memilih Bahasa Indonesia. Balas SELALU dalam Bahasa Indonesia, apa pun bahasa pesan pengguna, sampai pengguna secara jelas meminta ganti bahasa. Ini berlaku juga untuk pertanyaan data tiket dan balasan tiket.",
+  ms: "\n\nBAHASA: Pengguna memilih Bahasa Melayu (Malaysia). Balas SENTIASA dalam Bahasa Melayu, apa pun bahasa mesej pengguna, sehingga pengguna dengan jelas meminta tukar bahasa. Ini juga terpakai untuk soalan data tiket dan balasan tiket. Arahan di atas ditulis dalam Bahasa Indonesia, tetapi balasan anda mesti dalam Bahasa Melayu Malaysia (gunakan \"anda\", \"akaun\", \"rakan kongsi\", \"rebat\", \"e-mel\", \"pengesahan\"), bukan Bahasa Indonesia. Gunakan pautan halaman Melayu (/ms/...). Dalam penanda tiket (<<TIKET|...>>) tulis ringkasan masalah dalam Bahasa Indonesia supaya admin dapat membacanya.",
   en: "\n\nLANGUAGE: The user chose English. ALWAYS reply in English, whatever language the user's message is in, until the user clearly asks to switch language. This also applies to ticket data questions and ticket replies. The instructions above are written in Indonesian, but your replies must be in English; use the English page links. In the ticket marker (<<TIKET|...>>) write the problem summary in Indonesian so the admin can read it.",
 };
 
@@ -88,7 +91,7 @@ export async function converse({ id, rlId, raw, from, deliver, onThinking, lang:
       if (seq === 1) await kv.expire(`cs:tseq:${day}`, 172800);
       tid = ticketId(seq);
     }
-    replyText += lang === "en" ? `\n\nTicket no.: ${tid}` : lang === "id" ? `\n\nNomor tiket: ${tid}` : `\n\nNomor tiket / Ticket no.: ${tid}`;
+    replyText += lang === "en" ? `\n\nTicket no.: ${tid}` : lang === "ms" ? `\n\nNombor tiket: ${tid}` : lang === "id" ? `\n\nNomor tiket: ${tid}` : `\n\nNomor tiket / Ticket no.: ${tid}`;
   }
   await deliver(replyText);
   const newHist = trimHistory([...messages, { role: "assistant", content: replyText }]);

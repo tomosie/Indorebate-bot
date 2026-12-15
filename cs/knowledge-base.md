@@ -166,3 +166,17 @@ Pengguna berbahasa Inggris dilayani dengan link berikut (tanpa /id/):
 - Tentang, Syarat Layanan, Kontak: https://indorebate.com/about-us.html, /terms-of-service.html, /contact.html
 - Panduan pindah mitra per broker: https://indorebate.com/switch-partner-<broker>.html (exness, headway, hfm, justmarkets, roboforex, tickmill, tmgm, xm)
 - Syarat dan ketentuan rebate per broker: https://indorebate.com/rebate-<broker>.html#terms-conditions
+
+## 11. Padanan halaman Melayu (/ms/)
+Pengguna berbahasa Melayu (Malaysia) dilayani dengan link /ms/ berikut dan dibalas dalam Bahasa Melayu:
+- Beranda dan daftar broker: https://indorebate.com/ms/#broker
+- Apa itu Rebat: https://indorebate.com/ms/rebate.html
+- Pengesahan akaun: https://indorebate.com/ms/pengesahan.html
+- Alat percuma: https://indorebate.com/ms/alat-percuma.html (EA: ea-percuma.html, Grid EA: grid-ea-percuma.html, Penunjuk: penunjuk-percuma.html)
+- Kalkulator rebat: https://indorebate.com/ms/kalkulator-rebat.html
+- Tentang, Terma Perkhidmatan, Hubungi: https://indorebate.com/ms/tentang-kami.html, /ms/terma-perkhidmatan.html, /ms/hubungi-kami.html
+- Panduan tukar rakan kongsi per broker: https://indorebate.com/ms/tukar-rakan-kongsi-<broker>.html (exness, headway, hfm, justmarkets, roboforex, tickmill, tmgm, xm)
+- Terma rebat per broker: https://indorebate.com/ms/rebate-<broker>.html#syarat-ketentuan
+- Link pendaftaran akaun BARU untuk pengguna Melayu: pakai kolom bahasa Inggris pada bagian 3b (tanpa /id/ dan tanpa lng=id). Kode mitra sama.
+- Jangan menjanjikan metode deposit/withdraw lokal tertentu untuk Malaysia; arahkan pengguna memeriksa langsung di halaman broker.
+

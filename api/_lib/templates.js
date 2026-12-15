@@ -23,6 +23,17 @@ const IB_LINKS_EN = {
   TMGM: "https://indorebate.com/switch-partner-tmgm.html",
 };
 
+const IB_LINKS_MS = {
+  Headway: "https://indorebate.com/ms/tukar-rakan-kongsi-headway.html",
+  Exness: "https://indorebate.com/ms/tukar-rakan-kongsi-exness.html",
+  HFM: "https://indorebate.com/ms/tukar-rakan-kongsi-hfm.html",
+  Tickmill: "https://indorebate.com/ms/tukar-rakan-kongsi-tickmill.html",
+  Justmarkets: "https://indorebate.com/ms/tukar-rakan-kongsi-justmarkets.html",
+  Roboforex: "https://indorebate.com/ms/tukar-rakan-kongsi-roboforex.html",
+  XM: "https://indorebate.com/ms/tukar-rakan-kongsi-xm.html",
+  TMGM: "https://indorebate.com/ms/tukar-rakan-kongsi-tmgm.html",
+};
+
 // Catatan penting: arahkan ke Syarat & Ketentuan di halaman rebate masing-masing broker.
 // Anchor: #syarat-ketentuan di id/rebate-<broker>.html (ID), #terms-conditions di rebate-<broker>.html (EN, domain utama).
 const TERMS_PAGE = {
@@ -63,8 +74,9 @@ const SUPPORT_EMAIL = "support@indorebate.com";
 const CS_LINK = (l) => `https://t.me/cs_indorebate_bot?start=web_${l}`;
 const termsUrl = (slug, l) => l === "en"
   ? `${SITE}/rebate-${slug}.html#terms-conditions`
-  : `${SITE}/id/rebate-${slug}.html#syarat-ketentuan`;
-const toolsUrl = (l) => (l === "en" ? `${SITE}/free-tools.html` : `${SITE}/id/tools-gratis.html`);
+  : `${SITE}/${l === "ms" ? "ms" : "id"}/rebate-${slug}.html#syarat-ketentuan`;
+const toolsUrl = (l) => (l === "en" ? `${SITE}/free-tools.html` : l === "ms" ? `${SITE}/ms/alat-percuma.html` : `${SITE}/id/tools-gratis.html`);
+const normL = (x) => (x === "en" || x === "ms" ? x : "id");
 
 // ---------- Teks per bahasa ----------
 const COPY = {
@@ -102,6 +114,41 @@ const COPY = {
     corrT: "Koreksi hasil validasi",
     corrOk: "Mohon maaf, email kami sebelumnya keliru. Hasil yang benar: validasi **BERHASIL**. Silakan ikuti petunjuk di bawah ini.",
     corrNo: "Mohon maaf, email kami sebelumnya keliru. Hasil yang benar: validasi **GAGAL**. Abaikan seluruh isi email sebelumnya, termasuk password aktivasi EA (jika ada).",
+  },
+  ms: {
+    okBadge: "Pengesahan berjaya",
+    okSub: (b, a) => `Akaun ${b} ${a} telah didaftarkan di bawah Indorebate.`,
+    tmgmSub: (b, a) => `Akaun ${b} ${a} kini menjadi wallet penerima rebat anda.`,
+    rBroker: "Broker", rAcc: "No. akaun", rPay: "Jadual rebat",
+    howT: "Supaya rebat masuk",
+    steps: (b, a) => [
+      `Trading pada akaun ini (**${b} ${a}**), bukan akaun lama.`,
+      "Rebat bukan bonus deposit. Rebat dikira daripada order yang dibuka dan ditutup, jadi deposit sahaja tidak menghasilkan rebat.",
+    ],
+    tmgmT: "Penting",
+    tmgmSteps: (a) => [
+      `Buka akaun trading tambahan untuk tujuan trading. Akaun **${a}** hanya berfungsi sebagai wallet penerima rebat.`,
+      "Akaun trading baharu yang dibuka dengan e-mel yang sama akan aktif rebat secara automatik.",
+      "Jika tidak pasti rebat sudah aktif, lakukan pengesahan di indorebate.com.",
+    ],
+    termsBtn: (n) => `Baca Terma & Syarat ${n}`,
+    toolsT: "Alat Percuma untuk anda",
+    pwL: (a) => `Kata laluan pengaktifan EA (khusus akaun ${a})`,
+    toolsLink: "Lihat EA & Penunjuk percuma",
+    tmgmTools: "Jika anda sudah membuka akaun untuk trading, hubungi Khidmat Pelanggan untuk mendapatkan kata laluan pengaktifan EA & Penunjuk percuma.",
+    csLink: "Hubungi Khidmat Pelanggan",
+    fine: "Pengiraan rebat bermula sejak akaun aktif; trade sebelumnya tidak dikira. Setiap kali membuka akaun trading baharu, lakukan pengesahan semula di indorebate.com.",
+    foot: "Ada pertanyaan? Hubungi",
+    foot2: "Indorebate bukan broker dan tidak menyimpan dana klien.",
+    noBadge: "Pengesahan gagal",
+    noSub: (b, a) => `Akaun ${b} ${a} belum berada di bawah rangkaian Indorebate, jadi rebat belum boleh diaktifkan.`,
+    noT: "Langkah seterusnya",
+    noTxt: (b) => `Pindahkan akaun anda ke rangkaian Indorebate melalui panduan tukar rakan kongsi ${b}. Selepas itu, sahkan semula akaun anda.`,
+    noBtn: "Buka panduan tukar rakan kongsi",
+    noTools: "EA & Penunjuk percuma khusus untuk ahli Indorebate",
+    corrT: "Pembetulan hasil pengesahan",
+    corrOk: "Kami memohon maaf, e-mel kami sebelum ini tersilap. Hasil yang betul: pengesahan **BERJAYA**. Sila ikuti arahan di bawah.",
+    corrNo: "Kami memohon maaf, e-mel kami sebelum ini tersilap. Hasil yang betul: pengesahan **GAGAL**. Abaikan seluruh kandungan e-mel sebelum ini, termasuk kata laluan pengaktifan EA (jika ada).",
   },
   en: {
     okBadge: "Validation successful",
@@ -149,6 +196,13 @@ const PAY = {
     XM: ["Tiap 24 jam setelah order ditutup, ke myWallet", "Rebate dibayar otomatis tiap 24 jam setelah order ditutup, langsung ke myWallet."],
     TMGM: ["H+1 setelah order ditutup, otomatis ke saldo wallet", ""],
   },
+  ms: {
+    default: ["H+1 selepas order ditutup, automatik ke baki akaun trading", "Rebat dibayar secara automatik H+1 selepas order ditutup, terus ke baki akaun trading."],
+    HFM: ["H+1, selepas rebat terkumpul min. $1", "Rebat dibayar secara automatik H+1 selepas order ditutup, selepas rebat terkumpul sekurang-kurangnya **$1**. Jika belum mencapai $1, rebat terkumpul dan dibayar apabila sudah tercapai."],
+    Tickmill: ["Seminggu sekali, setiap Isnin, ke baki akaun trading", "Rebat dibayar secara automatik seminggu sekali setiap hari Isnin ke baki akaun trading."],
+    XM: ["Setiap 24 jam selepas order ditutup, ke myWallet", "Rebat dibayar secara automatik setiap 24 jam selepas order ditutup, terus ke myWallet."],
+    TMGM: ["H+1 selepas order ditutup, automatik ke baki wallet", ""],
+  },
   en: {
     default: ["H+1 after order closure, automatically to trading account balance", "Rebates are paid automatically on an H+1 basis after order closure, directly into your trading account balance."],
     HFM: ["H+1, once rebate reaches $1 minimum", "Rebates are paid automatically on an H+1 basis after order closure, once your accumulated rebate reaches at least **$1**. If it has not reached $1, it accumulates and is paid once it does."],
@@ -191,7 +245,9 @@ function failModel(brokerName, acc, l) {
   const shown = DISPLAY_NAME[brokerName] || brokerName;
   const link = l === "en"
     ? (IB_LINKS_EN[brokerName] || `${SITE}/switch-partner-${brokerName.toLowerCase()}.html`)
-    : (IB_LINKS[brokerName] || `${SITE}/id/pindah-ib-${brokerName.toLowerCase()}.html`);
+    : l === "ms"
+      ? (IB_LINKS_MS[brokerName] || `${SITE}/ms/tukar-rakan-kongsi-${brokerName.toLowerCase()}.html`)
+      : (IB_LINKS[brokerName] || `${SITE}/id/pindah-ib-${brokerName.toLowerCase()}.html`);
   return {
     ok: false, lang: l,
     badge: t.noBadge,
@@ -282,12 +338,12 @@ export function buildEmail({ broker, account, status, lang = "id" }) {
   if (!brokerName) throw new Error("Broker tidak dikenali: " + broker);
   const acc = String(account || "").trim();
   if (!acc) throw new Error("Nomor akun kosong");
-  const l = lang === "en" ? "en" : "id";
+  const l = normL(lang);
   // Subjek sengaja tidak diubah (menjaga utas Gmail).
   if (status === "sukses") {
     const m = successModel(brokerName, acc, l);
     return {
-      subject: l === "en" ? `Rebate Validation ${brokerName} #${acc}: SUCCESSFUL` : `Validasi Rebate ${brokerName} #${acc}: SUKSES`,
+      subject: l === "en" ? `Rebate Validation ${brokerName} #${acc}: SUCCESSFUL` : l === "ms" ? `Pengesahan Rebat ${brokerName} #${acc}: BERJAYA` : `Validasi Rebate ${brokerName} #${acc}: SUKSES`,
       text: renderText(m),
       html: renderHtml(m),
     };
@@ -295,7 +351,7 @@ export function buildEmail({ broker, account, status, lang = "id" }) {
   if (status === "gagal") {
     const m = failModel(brokerName, acc, l);
     return {
-      subject: l === "en" ? `Rebate Validation ${brokerName} #${acc}: FAILED` : `Validasi Rebate ${brokerName} #${acc}: GAGAL`,
+      subject: l === "en" ? `Rebate Validation ${brokerName} #${acc}: FAILED` : l === "ms" ? `Pengesahan Rebat ${brokerName} #${acc}: GAGAL` : `Validasi Rebate ${brokerName} #${acc}: GAGAL`,
       text: renderText(m),
       html: renderHtml(m),
     };
@@ -309,11 +365,11 @@ export function buildCorrectionEmail({ broker, account, status, lang = "id" }) {
   const base = buildEmail({ broker, account, status, lang });
   const brokerName = canonicalBroker(broker);
   const acc = String(account || "").trim();
-  const l = lang === "en" ? "en" : "id";
+  const l = normL(lang);
   const m = status === "sukses" ? successModel(brokerName, acc, l) : failModel(brokerName, acc, l);
   m.banner = { title: COPY[l].corrT, text: status === "sukses" ? COPY[l].corrOk : COPY[l].corrNo };
   return {
-    subject: (l === "en" ? "Correction: " : "Koreksi: ") + base.subject,
+    subject: (l === "en" ? "Correction: " : l === "ms" ? "Pembetulan: " : "Koreksi: ") + base.subject,
     text: renderText(m),
     html: renderHtml(m),
   };

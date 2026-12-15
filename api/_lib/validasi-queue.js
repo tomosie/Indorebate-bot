@@ -16,7 +16,7 @@ Broker: <b>${esc(r.broker)}</b>
 Akun: <code>${esc(r.account)}</code>
 Nama: ${esc(r.name)}
 Email: ${esc(r.email)}
-Bahasa email: ${r.lang === "en" ? "English" : "Indonesia"}
+Bahasa email: ${r.lang === "en" ? "English" : r.lang === "ms" ? "Melayu" : "Indonesia"}
 ID: <code>${esc(r.id)}</code>
 
 Cek akun di portal broker, lalu tekan hasilnya.`;
@@ -40,7 +40,7 @@ export async function queueValidasi({ name, account, broker, email, lang = "id",
     account: String(account || "").replace(/\D/g, ""),
     broker: canon,
     email: String(email || "").trim(),
-    lang: lang === "en" ? "en" : "id",
+    lang: lang === "en" || lang === "ms" ? lang : "id",
     messageId: messageId || null,
     status: "pending",
     createdAt: new Date().toISOString(),

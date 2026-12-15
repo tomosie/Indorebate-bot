@@ -53,6 +53,12 @@ const ASK = {
     email: "Email aktif mana yang bisa dipakai admin untuk membalas?",
     problem: "Terakhir, boleh jelaskan masalah atau keperluan Anda dengan sedikit lebih rinci?",
   },
+  ms: {
+    broker: "Broker apa yang anda gunakan?",
+    account: 'Apakah nombor akaun trading anda? (tulis "belum ada" jika belum mempunyainya)',
+    email: "E-mel aktif yang mana boleh digunakan admin untuk membalas?",
+    problem: "Akhir sekali, boleh jelaskan masalah atau keperluan anda dengan lebih terperinci?",
+  },
   en: {
     broker: "Which broker do you use?",
     account: 'What is your trading account number? (write "none" if you don\'t have one yet)',
@@ -63,18 +69,19 @@ const ASK = {
 const ORDER = ["broker", "account", "email", "problem"];
 const INTRO = {
   id: "Untuk membuat tiket ke admin, saya perlu beberapa data, satu per satu.",
+  ms: "Untuk membuat tiket kepada admin, saya perlukan beberapa maklumat, satu demi satu.",
   en: "To open a ticket for our admin, I need a few details, one at a time.",
 };
 // Minta SATU data berikutnya yang masih kurang (urutan: broker, akun, email, masalah).
-// lang: "id" | "en" | undefined (undefined = dua bahasa, untuk pengguna yang belum memilih bahasa).
+// lang: "id" | "ms" | "en" | undefined (undefined = dua bahasa, untuk pengguna yang belum memilih bahasa).
 export function missingMessage(missing, lang) {
   const set = new Set(missing && missing.length ? missing : ORDER);
   const next = ORDER.find((k) => set.has(k)) || "broker";
-  if (lang === "id" || lang === "en") return `${INTRO[lang]}\n\n${ASK[lang][next]}`;
+  if (lang === "id" || lang === "en" || lang === "ms") return `${INTRO[lang]}\n\n${ASK[lang][next]}`;
   return `${INTRO.id} / ${INTRO.en}\n\n${ASK.id[next]} / ${ASK.en[next]}`;
 }
 
-export const normLang = (l) => (l === "id" || l === "en" ? l : undefined);
+export const normLang = (l) => (l === "id" || l === "en" || l === "ms" ? l : undefined);
 
 // Nomor tiket: CS-YYMMDD-NNNN (tanggal WIB).
 export function ticketId(seq, date = new Date()) {
