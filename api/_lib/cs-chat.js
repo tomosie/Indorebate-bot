@@ -2,7 +2,7 @@
 // converse(): batas pesan -> riwayat -> model AI -> validasi tiket -> balasan -> notifikasi admin.
 import { kv } from "@vercel/kv";
 import { askModel } from "./cs-ai.js";
-import { SYSTEM_PROMPT } from "./cs-prompt.js";
+import { buildSystemPrompt } from "./cs-kb.js";
 import { extractTicket, claimsForwarding, missingMessage, ticketId, extractNumbers, sanitizeUser, trimHistory, normLang } from "./cs-core.js";
 import { notifyAdmin } from "./cs-notify.js";
 
@@ -62,7 +62,9 @@ export async function converse({ id, rlId, raw, from, deliver, onThinking, lang:
 
   let out;
   try {
-    out = extractTicket(await askModel(lang ? SYSTEM_PROMPT + LANG_NOTE[lang] : SYSTEM_PROMPT, messages));
+    const { prompt, ids } = buildSystemPrompt({ messages, page: from?.page, lang });
+    console.log("CS prompt:", prompt.length, "karakter; KB:", ids.join(","));
+    out = extractTicket(await askModel(lang ? prompt + LANG_NOTE[lang] : prompt, messages));
   } catch (e) {
     console.error("CS gagal menjawab:", e.message);
     await deliver(fallbackFor(lang));
