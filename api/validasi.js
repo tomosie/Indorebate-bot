@@ -263,6 +263,34 @@ async function saveToGoogleSheet({ full_name, account_number, broker_name, email
   }
 }
 
+// Email unik di Google Sheet: satu email hanya dicatat SEKALI (pendaftaran pertama).
+// Pendaftaran berikutnya dengan email yang sama (meski broker/akun berbeda) tidak menambah baris;
+// kartu Telegram dan email konfirmasi tetap dikirim seperti biasa.
+// Penanda disimpan di KV tanpa kedaluwarsa. Catatan: email yang SUDAH ada di Sheet sebelum fitur ini
+// belum dikenal, jadi pendaftaran ulang berikutnya dari email lama dicatat satu kali lagi.
+// Gagal-terbuka: bila KV bermasalah, data tetap disimpan (lebih baik duplikat daripada hilang).
+async function saveToGoogleSheetOnce(data) {
+  if (!process.env.GOOGLE_SHEET_WEBHOOK_URL) return saveToGoogleSheet(data); // belum dikonfigurasi: dilewati di sana
+  let key = null;
+  try {
+    key = 'sheet:email:' + createHash('sha256').update(String(data.email).trim().toLowerCase()).digest('hex').slice(0, 32);
+    const first = await kv.set(key, Date.now(), { nx: true });
+    if (first === null) {
+      console.log('Email sudah tercatat di Sheet, tidak disimpan ulang.');
+      return;
+    }
+  } catch (err) {
+    console.error('Cek email unik gagal, tetap simpan:', err.message);
+    key = null;
+  }
+  try {
+    await saveToGoogleSheet(data);
+  } catch (err) {
+    if (key) await kv.del(key).catch(() => {}); // gagal simpan: buka kembali supaya percobaan berikutnya bisa mencatat
+    throw err;
+  }
+}
+
 // Penghalang duplikat: pengiriman dengan broker + nomor akun + email yang sama dalam 30 menit
 // diperlakukan sebagai pengiriman ulang. Tidak ada kartu Telegram, email, atau baris Sheet baru.
 const DUP_TTL_SECONDS = 30 * 60;
@@ -431,7 +459,7 @@ export default async function handler(req, res) {
         subject: userSubject,
         html: userEmailHtml,
       }),
-      saveToGoogleSheet({ full_name, account_number, broker_name, email }),
+      saveToGoogleSheetOnce({ full_name, account_number, broker_name, email }),
     ]);
 
     const [telegramResult, userEmailResult, sheetResult] = results;
